@@ -1,0 +1,136 @@
+{
+  "slug": "rede-is",
+  "displayName": "Rede IS",
+  "legalName": "Rede IS - Plataforma de Saúde",
+  "branding": {
+    "appName": "Rede IS",
+    "logoLightUrl": "/clients/rede-is/logo-light.svg",
+    "logoDarkUrl": "/clients/rede-is/logo-dark.svg",
+    "iconUrl": "/clients/rede-is/icon.png",
+    "faviconUrl": "/clients/rede-is/favicon.png",
+    "splashUrl": "/clients/rede-is/splash.png"
+  },
+  "colors": {
+    "primary": "#563765",
+    "primaryForeground": "#FFFFFF",
+    "secondary": "#7E57A0",
+    "secondaryForeground": "#FFFFFF",
+    "background": "#F9FAFB",
+    "surface": "#FFFFFF",
+    "textPrimary": "#111827",
+    "textSecondary": "#6B7280",
+    "success": "#16A34A",
+    "warning": "#D97706",
+    "danger": "#DC2626"
+  },
+  "typography": {
+    "fontFamily": "Inter"
+  },
+  "mobile": {
+    "iosBundleId": "com.sotech.zerafila.zerafila",
+    "androidPackage": "com.sotech.zerafila.zerafila",
+    "easProjectId": "e92a312d-d91a-4325-ac29-5565f5f55d92"
+  },
+  "web": {
+    "domains": [
+      "SUBSTITUIR_PELO_DOMINIO_REAL_DO_CLIENTE",
+      "localhost"
+    ]
+  },
+  "auth": {
+    "socialProviders": [
+      "google",
+      "apple"
+    ],
+    "otpChannels": [
+      "sms",
+      "whatsapp",
+      "email"
+    ],
+    "requireFirstAccessQuestionnaire": true
+  },
+  "contactSupport": {
+    "phone": "61 2107-9550",
+    "whatsapp": "5511999360010",
+    "email": "contato@redeis.app.br"
+  },
+  "socialLinks": [
+    {
+      "platform": "facebook",
+      "url": "https://www.facebook.com/p/Sotech-Solu%C3%A7%C3%B5es-e-Tecnologia-LTDA-100080637593791/",
+      "label": "Facebook"
+    },
+    {
+      "platform": "instagram",
+      "url": "https://www.instagram.com/sotechsaude/",
+      "label": "Instagram"
+    }
+  ],
+  "banners": [
+    {
+      "title": "",
+      "description": "",
+      "imageUrl": "https://www.redeis.app.br/municipiomodelo/img/banner-gestao-em-saude.webp",
+      "order": 1
+    },
+    {
+      "title": "",
+      "description": "",
+      "imageUrl": "https://www.redeis.app.br/municipiomodelo/img/banner-cuide-da-saude.webp",
+      "order": 1
+    },
+    {
+      "title": "",
+      "description": "",
+      "imageUrl": "https://www.redeis.app.br/municipiomodelo/img/banner-valide-informacoes.webp",
+      "order": 1
+    },
+    {
+      "title": "",
+      "description": "",
+      "imageUrl": "https://www.redeis.app.br/municipiomodelo/img/banner-mexa-se.webp",
+      "order": 1
+    },
+    {
+      "title": "Valide suas informações",
+      "description": "Acompanhe seus dados cadastrais e de atendimento. Se houver divergência ou não concordar com algo, fale com seu ACS",
+      "order": 2
+    }
+  ],
+  "bannerIntervalSeconds": 5,
+  "features": {
+    "agendamentos": true,
+    "teleconsulta": true,
+    "atendimentos": true,
+    "vacinacao": true,
+    "cartoes": true,
+    "unidades": true,
+    "minhaSaude": true,
+    "maisServicos": true
+  },
+  "cards": [
+    {
+      "id": "sus",
+      "title": "Cartão Nacional de Saúde",
+      "frontImageUrl": "/clients/rede-is/cards/sus-front.png",
+      "backImageUrl": "/clients/rede-is/cards/sus-back.png",
+      "showPatientName": true,
+      "showCns": true,
+      "showCpf": true
+    }
+  ],
+  "customLinks": [
+    {
+      "icon": "building",
+      "title": "Sistema IS",
+      "subtitle": "Site oficial",
+      "url": "https://www.sotechsaude.com.br"
+    },
+    {
+      "icon": "megaphone",
+      "title": "Ouvidoria",
+      "subtitle": "Reclamações, elogios e sugestões",
+      "url": "https://ouvidor.saude.gov.br/public/form-web/consultar"
+    }
+  ]
+}

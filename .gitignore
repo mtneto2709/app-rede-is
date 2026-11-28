@@ -31,6 +31,8 @@ out/
 *.key
 *.mobileprovision
 *.orig.*
+credentials.json
+credentials/
 web-build/
 ios/
 android/
@@ -55,3 +57,6 @@ Thumbs.db
 # misc
 *.pem
 *.tsbuildinfo
+
+# deploy: arquivos de ambiente reais (só os .example são versionados)
+deploy/*.env

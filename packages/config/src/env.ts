@@ -111,7 +111,13 @@ let cachedEnv: Env | undefined;
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (cachedEnv) return cachedEnv;
 
-  const result = envSchema.safeParse(source);
+  // `VAR=` (vazio) em .env / env_file do Docker chega como "", não como
+  // ausente. Tratar vazio como não definido: opcionais vazios não quebram
+  // validações de formato (ex.: EMAIL_FROM) e obrigatórios vazios
+  // continuam falhando como "Required".
+  const defined = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
+
+  const result = envSchema.safeParse(defined);
   if (!result.success) {
     const issues = result.error.issues
       .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)

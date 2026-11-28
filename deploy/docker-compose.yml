@@ -1,0 +1,53 @@
+# Sobe API + portal web (+ banco de controle opcional) numa única máquina.
+# Rodar a partir da raiz do repositório:
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/compose.env up -d --build
+# Detalhes em docs/DEPLOY.md.
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    image: rede-is-api:latest
+    restart: unless-stopped
+    env_file: api.env
+    ports:
+      - "127.0.0.1:3000:3000" # exposto só localmente; o proxy reverso (HTTPS) fica na frente
+    depends_on:
+      control-db:
+        condition: service_healthy
+        required: false
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    image: rede-is-web:latest
+    restart: unless-stopped
+    env_file: web.env
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      - api
+
+  # Banco de controle (Postgres próprio da aplicação). Opcional: se houver
+  # Postgres gerenciado (RDS, Cloud SQL etc.), remova este serviço e aponte
+  # CONTROL_DATABASE_URL em api.env para ele.
+  control-db:
+    image: postgres:16-alpine
+    profiles: ["with-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: redeis_control
+      POSTGRES_USER: redeis
+      POSTGRES_PASSWORD: ${CONTROL_DB_PASSWORD:?defina CONTROL_DB_PASSWORD em deploy/compose.env}
+    volumes:
+      - control-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redeis -d redeis_control"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  control-db-data:

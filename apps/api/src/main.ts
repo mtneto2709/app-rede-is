@@ -2,6 +2,7 @@ import "reflect-metadata";
 import helmet from "helmet";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { loadEnv } from "@rede-is/config";
 import { AppModule } from "./app.module";
 
@@ -10,10 +11,15 @@ async function bootstrap() {
   // nunca sobe com um default silencioso para segredo ou credencial de banco.
   const env = loadEnv();
 
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // Nunca logar corpo de requisição/headers em produção (pode conter PII).
     logger: env.NODE_ENV === "production" ? ["error", "warn", "log"] : ["error", "warn", "log", "debug"],
   });
+
+  // Em produção a API fica atrás de um proxy reverso (HTTPS). Sem isso,
+  // req.ip seria o IP do proxy e o rate limit (ThrottlerGuard) contaria
+  // todos os usuários como um só. Confia apenas no primeiro salto.
+  app.set("trust proxy", 1);
 
   app.use(helmet());
   app.enableCors({

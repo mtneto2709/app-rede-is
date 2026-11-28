@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/.DS_Store
+.git
+.github
+
+# Segredos e configuração local — nunca entram na imagem
+**/.env
+**/.env.*
+!**/.env.example
+apps/mobile
+**/credentials
+**/credentials.json
+*.jks
+*.keystore
