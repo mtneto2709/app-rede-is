@@ -16,6 +16,7 @@ import { useTheme } from "@/theme/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { authApi } from "@/lib/api-client";
 import type { RootStackParamList } from "@/navigation/root-navigator";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logoImage } from "@/generated/tenant-assets";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
@@ -33,14 +34,20 @@ export function LoginScreen({ navigation }: Props) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
+  const keyboardOpen = keyboardHeight > 0;
+  // No Android (edge-to-edge) a altura informada não inclui a barra de
+  // navegação, que fica entre o teclado e o app — somamos o inset dela.
+  // No iOS a altura já cobre a área do indicador de início.
+  const keyboardOverlap = keyboardOpen ? keyboardHeight + (Platform.OS === "android" ? insets.bottom : 0) : 0;
   const scrollRef = useRef<ScrollView>(null);
 
-  // Com o teclado aberto, rola até o fim para o botão ficar visível logo
-  // acima dele.
+  // Telas pequenas: se mesmo com a logo reduzida o bloco não couber acima
+  // do teclado, rola até o fim para o botão ficar visível.
   useEffect(() => {
-    if (keyboardHeight > 0) requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
-  }, [keyboardHeight]);
+    if (keyboardOpen) requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+  }, [keyboardOpen]);
 
   async function handleRequestCode() {
     setError(null);
@@ -78,14 +85,17 @@ export function LoginScreen({ navigation }: Props) {
     <View style={styles.flex}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.container, keyboardHeight > 0 && { paddingBottom: 24 + keyboardHeight }]}
+        contentContainerStyle={[
+          styles.container,
+          { paddingTop: insets.top + 24, paddingBottom: 24 + Math.max(insets.bottom, keyboardOverlap) },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         {logoImage !== null && (
           <View style={styles.logoArea}>
             <Image
               source={logoImage}
-              style={styles.logo}
+              style={[styles.logo, keyboardOpen && styles.logoCompact]}
               resizeMode="contain"
               accessibilityRole="image"
               accessibilityLabel={theme.branding.appName}
@@ -142,7 +152,6 @@ export function LoginScreen({ navigation }: Props) {
             </Pressable>
           </>
         )}
-        {logoImage !== null && keyboardHeight === 0 && <View style={styles.bottomSpacer} />}
       </ScrollView>
     </View>
   );
@@ -172,11 +181,12 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     flex: { flex: 1, backgroundColor: theme.colors.background },
     container: { flexGrow: 1, padding: 24, justifyContent: "center", gap: 12 },
-    // A logo ocupa o espaço livre acima do formulário e fica centralizada
-    // nele — no topo da tela, sem empurrar o formulário para baixo.
-    logoArea: { flexGrow: 1, justifyContent: "center", alignItems: "center", paddingTop: 24, paddingBottom: 16 },
-    logo: { width: "80%", maxWidth: 320, aspectRatio: 1518 / 373 },
-    bottomSpacer: { flexGrow: 0.6 },
+    // Logo e formulário formam um bloco só, centralizado na vertical. Com o
+    // teclado aberto o bloco sobe para o espaço livre acima dele e a logo
+    // encolhe para tudo continuar visível.
+    logoArea: { alignItems: "center", marginBottom: 20 },
+    logo: { width: "75%", maxWidth: 300, aspectRatio: 1518 / 373 },
+    logoCompact: { width: "50%", maxWidth: 200 },
     title: { fontSize: 20, fontWeight: "600", textAlign: "center", color: theme.colors.textPrimary },
     subtitle: { fontSize: 13, textAlign: "center", color: theme.colors.textSecondary, marginBottom: 8 },
     channelRow: { flexDirection: "row", gap: 8 },
