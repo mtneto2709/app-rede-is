@@ -60,3 +60,6 @@ Thumbs.db
 
 # deploy: arquivos de ambiente reais (só os .example são versionados)
 deploy/*.env
+
+# gerado por apps/mobile/app.config.ts (imagens do cliente do build)
+apps/mobile/src/generated/

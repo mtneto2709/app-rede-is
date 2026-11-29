@@ -1,5 +1,5 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 // Import direto do submódulo (não do barrel "@rede-is/theme-tokens") porque
 // o carregador de config do Expo executa este arquivo com a resolução ESM
@@ -39,6 +39,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const iconPath = join(clientsDir, slug, basename(theme.branding.iconUrl));
   const splashPath = join(clientsDir, slug, basename(theme.branding.splashUrl));
 
+  writeTenantAssetsModule(clientsDir, slug, basename(theme.branding.splashUrl), basename(theme.branding.logoLightUrl));
+
   return {
     ...config,
     name: theme.branding.appName,
@@ -52,11 +54,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // `expo` em si).
     plugins: [
       "expo-secure-store",
+      // Splash nativa só com a cor da marca: a arte do cliente é de tela
+      // cheia e, como "imagem" da splash nativa (ícone central no Android
+      // 12+), ficaria minúscula. A arte completa aparece logo em seguida na
+      // splash do próprio app (src/components/app-splash.tsx).
       [
         "expo-splash-screen",
         {
-          image: splashPath,
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.primary,
         },
       ],
     ],
@@ -81,3 +86,36 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
   };
 };
+
+/**
+ * Gera `src/generated/tenant-assets.ts` com `require()` estático das imagens
+ * do cliente (o Metro só empacota imagens referenciadas por `require` com
+ * caminho literal, então não dá pra montar o caminho em runtime a partir do
+ * slug). Roda sempre que o config é avaliado (`expo start`, `eas build`,
+ * `expo prebuild`), então o arquivo acompanha o EXPO_PUBLIC_TENANT_SLUG.
+ *
+ * A logo na web é SVG; no app usamos um PNG irmão com o mesmo nome
+ * (`logo-light.svg` -> `logo-light.png`). Sem o PNG, a tela de login mostra
+ * só o nome do app.
+ */
+function writeTenantAssetsModule(clientsDir: string, slug: string, splashFile: string, logoFile: string) {
+  const outDir = join(__dirname, "src", "generated");
+  const rel = (file: string) => `../../../../clients/${slug}/${file}`;
+  const logoPng = logoFile.replace(/\.svg$/i, ".png");
+  const hasLogo = existsSync(join(clientsDir, slug, logoPng));
+
+  const content = [
+    "// Arquivo gerado por app.config.ts — não editar nem versionar.",
+    `// Cliente: ${slug}`,
+    "/* eslint-disable */",
+    `export const splashImage = require(${JSON.stringify(rel(splashFile))});`,
+    `export const logoImage: number | null = ${hasLogo ? `require(${JSON.stringify(rel(logoPng))})` : "null"};`,
+    "",
+  ].join("\n");
+
+  const outFile = join(outDir, "tenant-assets.ts");
+  // Só reescreve se mudou, pra não disparar recarga do Metro à toa.
+  if (existsSync(outFile) && readFileSync(outFile, "utf-8") === content) return;
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(outFile, content);
+}

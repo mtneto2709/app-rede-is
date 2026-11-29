@@ -16,6 +16,7 @@ import { useTheme } from "@/theme/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { authApi } from "@/lib/api-client";
 import type { RootStackParamList } from "@/navigation/root-navigator";
+import { logoImage } from "@/generated/tenant-assets";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
 type Channel = "sms" | "whatsapp" | "email";
@@ -68,7 +69,17 @@ export function LoginScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Image source={{ uri: theme.branding.logoLightUrl }} style={styles.logo} resizeMode="contain" />
+        {logoImage !== null && (
+          <View style={styles.logoArea}>
+            <Image
+              source={logoImage}
+              style={styles.logo}
+              resizeMode="contain"
+              accessibilityRole="image"
+              accessibilityLabel={theme.branding.appName}
+            />
+          </View>
+        )}
         <Text style={styles.title}>{theme.branding.appName}</Text>
         <Text style={styles.subtitle}>Acesse seus atendimentos, agendamentos e documentos de saúde.</Text>
 
@@ -119,6 +130,7 @@ export function LoginScreen({ navigation }: Props) {
             </Pressable>
           </>
         )}
+        {logoImage !== null && <View style={styles.bottomSpacer} />}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -128,7 +140,11 @@ function createStyles(theme: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     flex: { flex: 1, backgroundColor: theme.colors.background },
     container: { flexGrow: 1, padding: 24, justifyContent: "center", gap: 12 },
-    logo: { height: 56, alignSelf: "center", marginBottom: 8 },
+    // A logo ocupa o espaço livre acima do formulário e fica centralizada
+    // nele — no topo da tela, sem empurrar o formulário para baixo.
+    logoArea: { flexGrow: 1, justifyContent: "center", alignItems: "center", paddingTop: 24, paddingBottom: 16 },
+    logo: { width: "80%", maxWidth: 320, aspectRatio: 1518 / 373 },
+    bottomSpacer: { flexGrow: 0.6 },
     title: { fontSize: 20, fontWeight: "600", textAlign: "center", color: theme.colors.textPrimary },
     subtitle: { fontSize: 13, textAlign: "center", color: theme.colors.textSecondary, marginBottom: 8 },
     channelRow: { flexDirection: "row", gap: 8 },

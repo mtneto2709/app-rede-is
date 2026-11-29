@@ -54,7 +54,7 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_TENANT_SLUG": "rede-is",
-        "EXPO_PUBLIC_API_BASE_URL": "TODO: URL publica de homologacao da API para este cliente"
+        "EXPO_PUBLIC_API_BASE_URL": "https://protozoan-trimness-shortcut.ngrok-free.dev"
       }
     }
   },
@@ -73,7 +73,7 @@
     "rede-is-production": {
       "android": {
         "serviceAccountKeyPath": "TODO: caminho do JSON da service account do Google Play do cliente (conta que publica o Zera Fila)",
-        "track": "production"
+        "track": "internal"
       }
     }
   }
