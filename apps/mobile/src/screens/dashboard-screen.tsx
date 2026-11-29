@@ -20,6 +20,7 @@ import { useMeQuery } from "@/lib/use-me-query";
 import { useTheme } from "@/theme/theme-provider";
 import { toneColorAt, withAlpha } from "@/theme/tone";
 import type { MainTabParamList } from "@/navigation/root-navigator";
+import { bundledImages } from "@/generated/tenant-assets";
 
 type Feature = keyof TenantTheme["features"];
 type Banner = TenantTheme["banners"][number];
@@ -172,7 +173,7 @@ export function DashboardScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
           <View style={styles.headerRow}>
-            <Image source={{ uri: theme.branding.iconUrl }} style={styles.logo} />
+            <Image source={bundledImages[theme.branding.iconUrl] ?? { uri: theme.branding.iconUrl }} style={styles.logo} />
             <View style={{ flex: 1 }}>
               <Text style={styles.headerSubtitle}>
                 Olá{greetingName ? ` ${greetingName}` : ""}, bem-vindo(a) ao

@@ -6,6 +6,7 @@ import type { PatientProfileSummary } from "@rede-is/shared-types";
 import { useMeQuery } from "@/lib/use-me-query";
 import { useTheme } from "@/theme/theme-provider";
 import { ScreenHeader } from "@/components/screen-header";
+import { bundledImages } from "@/generated/tenant-assets";
 
 type CardTemplate = TenantTheme["cards"][number];
 
@@ -16,7 +17,9 @@ function CardFace({ card, profile, face }: { card: CardTemplate; profile: Patien
 
   return (
     <View style={styles.faceContainer}>
-      <Image source={{ uri: imageUrl }} style={styles.faceImage} resizeMode="cover" />
+      {/* Caminhos do theme.json ("/clients/<slug>/cards/...") são do portal
+          web: usa a cópia embutida no app; URL absoluta é baixada. */}
+      <Image source={bundledImages[imageUrl] ?? { uri: imageUrl }} style={styles.faceImage} resizeMode="cover" />
       {face === "front" && (
         <View style={styles.overlayGroup}>
           {card.showPatientName && profile?.name && (

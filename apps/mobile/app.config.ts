@@ -39,7 +39,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const iconPath = join(clientsDir, slug, basename(theme.branding.iconUrl));
   const splashPath = join(clientsDir, slug, basename(theme.branding.splashUrl));
 
-  writeTenantAssetsModule(clientsDir, slug, basename(theme.branding.splashUrl), basename(theme.branding.logoLightUrl));
+  writeTenantAssetsModule(clientsDir, slug, basename(theme.branding.splashUrl), basename(theme.branding.logoLightUrl), [
+    theme.branding.iconUrl,
+    ...theme.cards.flatMap((card) => [card.frontImageUrl, card.backImageUrl]),
+  ]);
 
   return {
     ...config,
@@ -103,12 +106,29 @@ export default ({ config }: ConfigContext): ExpoConfig => {
  * A logo na web é SVG; no app usamos um PNG irmão com o mesmo nome
  * (`logo-light.svg` -> `logo-light.png`). Sem o PNG, a tela de login mostra
  * só o nome do app.
+ *
+ * `bundledImages` mapeia caminhos da web do theme.json (ex. as imagens dos
+ * cartões, "/clients/<slug>/cards/sus-front.png") para a imagem embutida no
+ * app — esses caminhos são relativos ao portal web e não abrem no app.
+ * URLs absolutas (https://...) ficam de fora e continuam sendo baixadas.
  */
-function writeTenantAssetsModule(clientsDir: string, slug: string, splashFile: string, logoFile: string) {
+function writeTenantAssetsModule(
+  clientsDir: string,
+  slug: string,
+  splashFile: string,
+  logoFile: string,
+  webImagePaths: Array<string | undefined | null>,
+) {
   const outDir = join(__dirname, "src", "generated");
   const rel = (file: string) => `../../../../clients/${slug}/${file}`;
   const logoPng = logoFile.replace(/\.svg$/i, ".png");
   const hasLogo = existsSync(join(clientsDir, slug, logoPng));
+
+  const prefix = `/clients/${slug}/`;
+  const bundled = [...new Set(webImagePaths)]
+    .filter((url): url is string => !!url && url.startsWith(prefix))
+    .map((url) => ({ url, file: url.slice(prefix.length) }))
+    .filter(({ file }) => existsSync(join(clientsDir, slug, file)));
 
   const content = [
     "// Arquivo gerado por app.config.ts — não editar nem versionar.",
@@ -116,6 +136,9 @@ function writeTenantAssetsModule(clientsDir: string, slug: string, splashFile: s
     "/* eslint-disable */",
     `export const splashImage = require(${JSON.stringify(rel(splashFile))});`,
     `export const logoImage: number | null = ${hasLogo ? `require(${JSON.stringify(rel(logoPng))})` : "null"};`,
+    "export const bundledImages: Record<string, number> = {",
+    ...bundled.map(({ url, file }) => `  ${JSON.stringify(url)}: require(${JSON.stringify(rel(file))}),`),
+    "};",
     "",
   ].join("\n");
 
