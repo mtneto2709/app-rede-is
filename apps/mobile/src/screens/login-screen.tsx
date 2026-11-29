@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   StyleSheet,
   Image,
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Keyboard,
   ScrollView,
   Platform,
 } from "react-native";
@@ -33,6 +33,14 @@ export function LoginScreen({ navigation }: Props) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const keyboardHeight = useKeyboardHeight();
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Com o teclado aberto, rola até o fim para o botão ficar visível logo
+  // acima dele.
+  useEffect(() => {
+    if (keyboardHeight > 0) requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+  }, [keyboardHeight]);
 
   async function handleRequestCode() {
     setError(null);
@@ -67,8 +75,12 @@ export function LoginScreen({ navigation }: Props) {
   const styles = createStyles(theme);
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <View style={styles.flex}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.container, keyboardHeight > 0 && { paddingBottom: 24 + keyboardHeight }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {logoImage !== null && (
           <View style={styles.logoArea}>
             <Image
@@ -130,10 +142,30 @@ export function LoginScreen({ navigation }: Props) {
             </Pressable>
           </>
         )}
-        {logoImage !== null && <View style={styles.bottomSpacer} />}
+        {logoImage !== null && keyboardHeight === 0 && <View style={styles.bottomSpacer} />}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
+}
+
+/**
+ * Altura atual do teclado (0 quando fechado). Usado no lugar do
+ * KeyboardAvoidingView, que não reagia ao teclado nesta tela (o formulário
+ * ficava coberto, com o botão "Enviar código" escondido).
+ */
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvent, () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
 }
 
 function createStyles(theme: ReturnType<typeof useTheme>) {
