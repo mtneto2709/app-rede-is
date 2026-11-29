@@ -54,14 +54,20 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // `expo` em si).
     plugins: [
       "expo-secure-store",
-      // Splash nativa só com a cor da marca: a arte do cliente é de tela
-      // cheia e, como "imagem" da splash nativa (ícone central no Android
-      // 12+), ficaria minúscula. A arte completa aparece logo em seguida na
-      // splash do próprio app (src/components/app-splash.tsx).
+      // Splash nativa: cor da marca + ícone do app no centro (é o que o
+      // Android 12+ mostra de qualquer forma). A arte do cliente é de tela
+      // cheia e, como imagem central, ficaria minúscula; ela aparece logo em
+      // seguida na splash do próprio app (src/components/app-splash.tsx).
+      // A imagem é obrigatória: sem ela o plugin referencia
+      // drawable/splashscreen_logo sem gerá-lo e o Gradle falha
+      // (processReleaseResources).
       [
         "expo-splash-screen",
         {
           backgroundColor: theme.colors.primary,
+          image: iconPath,
+          imageWidth: 120,
+          resizeMode: "contain",
         },
       ],
     ],
