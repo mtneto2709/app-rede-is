@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, StyleSheet } from "react-native";
+import { Animated, Image, StyleSheet, useWindowDimensions } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { splashImage } from "@/generated/tenant-assets";
 import { useTheme } from "@/theme/theme-provider";
@@ -16,6 +16,9 @@ const FADE_MS = 350;
  */
 export function AppSplash({ onFinish }: { onFinish: () => void }) {
   const theme = useTheme();
+  // Tamanho explícito: só com absoluteFill o iOS desenhava a imagem no
+  // tamanho original (1284x2778) a partir do canto, sem ajustar à tela.
+  const { width, height } = useWindowDimensions();
   const opacity = useRef(new Animated.Value(1)).current;
   const [loaded, setLoaded] = useState(false);
 
@@ -42,8 +45,7 @@ export function AppSplash({ onFinish }: { onFinish: () => void }) {
     >
       <Image
         source={splashImage}
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
+        style={{ width, height, resizeMode: "cover" }}
         onLoadEnd={() => setLoaded(true)}
         fadeDuration={0}
         accessibilityIgnoresInvertColors
