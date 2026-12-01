@@ -307,6 +307,47 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
    * tabela — mas é só palpite. Isolado com try/catch: se o nome estiver
    * errado, só o número do cartão fica ausente na tela de Cartões.
    */
+  /**
+   * Cadastro do Sistema IS com o CPF informado — usado para juntar ao
+   * vínculo do e-SUS PEC os atendimentos que a pessoa tem no Sistema IS
+   * (mesma ideia de `EsusPecRepository.findCitizenIdByCpf`, no sentido
+   * contrário). `cpf` em `cdg_paciente` é coluna confirmada (getIdentityProfile).
+   */
+  async findPatientIdByCpf(cpf: string): Promise<string | null> {
+    const digits = cpf.replace(/\D/g, "");
+    if (!digits) return null;
+
+    const rows = await this.pool.query<{ pkpaciente: string }>(
+      `SELECT pkpaciente::text AS pkpaciente
+       FROM sotech.cdg_paciente
+       WHERE ativo = true AND regexp_replace(coalesce(cpf, ''), '\\D', '', 'g') = $1
+       LIMIT 1`,
+      [digits],
+    );
+    return rows[0]?.pkpaciente ?? null;
+  }
+
+  /** Fallback de `findPatientIdByCpf` por CNS — coluna não confirmada (ver getPatientCns), por isso o try/catch. */
+  async findPatientIdByCns(cns: string): Promise<string | null> {
+    const digits = cns.replace(/\D/g, "");
+    if (!digits) return null;
+
+    try {
+      const rows = await this.pool.query<{ pkpaciente: string }>(
+        `SELECT pkpaciente::text AS pkpaciente
+         FROM sotech.cdg_paciente
+         WHERE ativo = true AND regexp_replace(coalesce(cns, ''), '\\D', '', 'g') = $1
+         LIMIT 1`,
+        [digits],
+      );
+      return rows[0]?.pkpaciente ?? null;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Falha ao cruzar CNS (coluna não confirmada) com o Sistema IS: ${message}`);
+      return null;
+    }
+  }
+
   async getPatientCns(sourcePatientId: string): Promise<string | null> {
     try {
       const rows = await this.pool.query<{ cns: string | null }>(

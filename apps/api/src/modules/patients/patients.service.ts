@@ -1,6 +1,8 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type {
   Alert,
+  Appointment,
+  Attendance,
   DashboardStats,
   HealthSummary,
   PatientProfileSummary,
@@ -17,6 +19,8 @@ import {
 import { TablesRepository } from "../integrations/tables/tables.repository";
 import { VaccinationService } from "./vaccination.service";
 import type { PatientSourceRepository } from "../../common/database/patient-source-repository.interface";
+
+type PatientLinkRef = { sourceSystem: string; sourcePatientId: string };
 
 @Injectable()
 export class PatientsService {
@@ -53,8 +57,8 @@ export class PatientsService {
     const repo = this.repositoryFor(link.sourceSystem);
 
     const [appointments, attendances, profile, cns] = await Promise.all([
-      repo.findAppointmentsByPatient(link.sourcePatientId),
-      repo.findAttendancesByPatient(link.sourcePatientId),
+      this.findAppointmentsInBothSources(link),
+      this.findAttendancesInBothSources(link),
       repo.getIdentityProfile(link.sourcePatientId),
       repo.getPatientCns(link.sourcePatientId),
     ]);
@@ -77,16 +81,92 @@ export class PatientsService {
 
   async getAppointments(tenantId: string, userId: string, ip?: string) {
     const link = await this.requireLink(userId);
-    const result = await this.repositoryFor(link.sourceSystem).findAppointmentsByPatient(link.sourcePatientId);
+    const result = await this.findAppointmentsInBothSources(link);
     await this.logRead(tenantId, userId, "patients.appointments.read", ip);
     return result;
   }
 
   async getAttendances(tenantId: string, userId: string, ip?: string) {
     const link = await this.requireLink(userId);
-    const result = await this.repositoryFor(link.sourceSystem).findAttendancesByPatient(link.sourcePatientId);
+    const result = await this.findAttendancesInBothSources(link);
     await this.logRead(tenantId, userId, "patients.attendances.read", ip);
     return result;
+  }
+
+  /**
+   * Agendamentos e atendimentos vêm das DUAS bases: a do vínculo do primeiro
+   * acesso e a outra, onde a mesma pessoa é localizada por CPF (ou CNS, na
+   * falta dele) — ver resolveCounterpart. Sem isso, quem foi vinculado ao
+   * Sistema IS (ex.: telefone só cadastrado lá) nunca via os atendimentos do
+   * e-SUS PEC, e vice-versa.
+   */
+  private findAppointmentsInBothSources(link: PatientLinkRef): Promise<Appointment[]> {
+    return this.collectFromBothSources(link, "agendamentos", (repo, id) => repo.findAppointmentsByPatient(id), (a) => a.scheduledAt);
+  }
+
+  private findAttendancesInBothSources(link: PatientLinkRef): Promise<Attendance[]> {
+    return this.collectFromBothSources(link, "atendimentos", (repo, id) => repo.findAttendancesByPatient(id), (a) => a.occurredAt);
+  }
+
+  /**
+   * Junta o resultado das duas bases, mais recente primeiro. A base do
+   * vínculo continua obrigatória (erro nela propaga, como antes); a outra é
+   * complementar — se o cruzamento ou a consulta falhar, só loga e segue com
+   * o que veio do vínculo. O `id` ganha o prefixo da base de origem porque os
+   * números das duas bases podem coincidir (as telas usam o id como chave).
+   */
+  private async collectFromBothSources<T extends { id: string; sourceSystem: string }>(
+    link: PatientLinkRef,
+    label: string,
+    fetch: (repo: PatientSourceRepository, patientId: string) => Promise<T[]>,
+    dateOf: (item: T) => string | null | undefined,
+  ): Promise<T[]> {
+    const [primary, counterpart] = await Promise.all([
+      fetch(this.repositoryFor(link.sourceSystem), link.sourcePatientId),
+      this.resolveCounterpart(link)
+        .then((other) => (other ? fetch(other.repo, other.patientId) : []))
+        .catch((err) => {
+          const message = err instanceof Error ? err.message : String(err);
+          this.logger.error(`Falha ao buscar ${label} na outra base (vínculo ${link.sourceSystem}): ${message}`);
+          return [] as T[];
+        }),
+    ]);
+
+    const time = (item: T) => {
+      const value = dateOf(item);
+      const ms = value ? new Date(value).getTime() : NaN;
+      return Number.isNaN(ms) ? -Infinity : ms;
+    };
+
+    return [...primary, ...counterpart]
+      .map((item) => ({ ...item, id: `${item.sourceSystem}:${item.id}` }))
+      .sort((a, b) => time(b) - time(a));
+  }
+
+  /** O cadastro da mesma pessoa na base que NÃO é a do vínculo, ou null se não for encontrado. */
+  private async resolveCounterpart(
+    link: PatientLinkRef,
+  ): Promise<{ repo: PatientSourceRepository; patientId: string } | null> {
+    if (link.sourceSystem === "esus-pec") {
+      const patientId = await this.resolveSistemaIsPatientId(link);
+      return patientId ? { repo: this.sistemaIs, patientId } : null;
+    }
+    const citizenId = await this.resolveEsusCitizenId(link);
+    return citizenId ? { repo: this.esusPec, patientId: citizenId } : null;
+  }
+
+  /** Espelho de resolveEsusCitizenId: acha no Sistema IS, por CPF e depois CNS, quem foi vinculado pelo e-SUS PEC. */
+  private async resolveSistemaIsPatientId(link: PatientLinkRef): Promise<string | null> {
+    if (link.sourceSystem === "sistema-is") return link.sourcePatientId;
+
+    const profile = await this.esusPec.getIdentityProfile(link.sourcePatientId);
+    if (profile?.cpf) {
+      const byCpf = await this.sistemaIs.findPatientIdByCpf(profile.cpf);
+      if (byCpf) return byCpf;
+    }
+
+    const cns = await this.esusPec.getPatientCns(link.sourcePatientId);
+    return cns ? this.sistemaIs.findPatientIdByCns(cns) : null;
   }
 
   /** Documentos (receita, atestado, encaminhamento...) vivem só no e-SUS PEC, igual Vacinação/Minha Saúde — ver resolveEsusCitizenId. */
