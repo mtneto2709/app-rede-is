@@ -25,6 +25,7 @@ import { VaccinationService } from "./vaccination.service";
 import type { PatientSourceRepository } from "../../common/database/patient-source-repository.interface";
 
 type PatientLinkRef = { sourceSystem: string; sourcePatientId: string };
+type UnitRef = { sourceSystem: string; healthUnitId: string | null; healthUnitName: string | null };
 
 function timeOf(value: string | null | undefined): number {
   const ms = value ? new Date(value).getTime() : NaN;
@@ -108,18 +109,44 @@ export class PatientsService {
     };
   }
 
+  /**
+   * Agendamentos com os documentos do atendimento do mesmo dia e unidade
+   * (o agendamento em si não tem documento; quem emite é o atendimento).
+   */
   async getAppointments(tenantId: string, userId: string, ip?: string) {
     const link = await this.requireLink(userId);
-    const result = await this.findAppointmentsInBothSources(link);
+    const [appointments, attendances] = await Promise.all([
+      this.findAppointmentsInBothSources(link),
+      this.findAttendancesWithDocuments(link),
+    ]);
+
+    const withDocs = attendances.filter((a) => a.documents.length > 0);
+    let result = appointments;
+    if (withDocs.length > 0) {
+      const sameUnit = await this.getUnitMatcher();
+      result = appointments.map((appointment) => {
+        const day = dayKey(appointment.scheduledAt);
+        const attendance = withDocs.find((a) => dayKey(a.occurredAt) === day && sameUnit(a, appointment));
+        return attendance ? { ...appointment, documents: attendance.documents } : appointment;
+      });
+    }
+
     await this.logRead(tenantId, userId, "patients.appointments.read", ip);
     return result;
   }
 
   async getAttendances(tenantId: string, userId: string, ip?: string) {
     const link = await this.requireLink(userId);
+    const result = await this.findAttendancesWithDocuments(link);
+    await this.logRead(tenantId, userId, "patients.attendances.read", ip);
+    return result;
+  }
+
+  /** Atendimentos das duas bases com os documentos emitidos em cada um (documentos só existem no e-SUS PEC). */
+  private async findAttendancesWithDocuments(link: PatientLinkRef): Promise<Attendance[]> {
     const [attendances, documents] = await Promise.all([
       this.findAttendancesInBothSources(link),
-      // Documentos só existem no e-SUS PEC; se a busca falhar, os cards saem sem o botão.
+      // Se a busca de documentos falhar, os cards saem sem o botão.
       this.resolveEsusCitizenId(link)
         .then((citizenId) => (citizenId ? this.esusPec.findDocumentsByPatient(citizenId) : []))
         .catch((err) => {
@@ -135,10 +162,7 @@ export class PatientsService {
       const key = `${doc.sourceSystem}:${doc.attendanceId}`;
       byAttendance.set(key, [...(byAttendance.get(key) ?? []), doc]);
     }
-    const result = attendances.map((attendance) => ({ ...attendance, documents: byAttendance.get(attendance.id) ?? [] }));
-
-    await this.logRead(tenantId, userId, "patients.attendances.read", ip);
-    return result;
+    return attendances.map((attendance) => ({ ...attendance, documents: byAttendance.get(attendance.id) ?? [] }));
   }
 
   /**
@@ -148,8 +172,25 @@ export class PatientsService {
    * Sistema IS (ex.: telefone só cadastrado lá) nunca via os atendimentos do
    * e-SUS PEC, e vice-versa.
    */
-  private findAppointmentsInBothSources(link: PatientLinkRef): Promise<Appointment[]> {
-    return this.collectFromBothSources(link, "agendamentos", (repo, id) => repo.findAppointmentsByPatient(id), (a) => a.scheduledAt);
+  private async findAppointmentsInBothSources(link: PatientLinkRef): Promise<Appointment[]> {
+    const all = await this.collectFromBothSources(
+      link,
+      "agendamentos",
+      (repo, id) => repo.findAppointmentsByPatient(id),
+      (a) => a.scheduledAt,
+    );
+    return this.mergeAcrossSources(all, (a) => a.scheduledAt, (e, twin) => ({
+      ...e,
+      scheduledAt: timeOf(twin.scheduledAt) < timeOf(e.scheduledAt) ? twin.scheduledAt : e.scheduledAt,
+      // Se uma das bases registrou o comparecimento, ele vale (o agendamento
+      // do e-SUS pode ter ficado "agendado" enquanto o IS registrou o atendimento).
+      status: e.status === "completed" || twin.status === "completed" ? "completed" : e.status,
+      healthUnitName: e.healthUnitName ?? twin.healthUnitName,
+      healthUnitKind: e.healthUnitKind !== "other" ? e.healthUnitKind : twin.healthUnitKind,
+      typeLabel: e.typeLabel ?? twin.typeLabel,
+      professionals: mergeProfessionals(e.professionals, twin.professionals),
+      sources: ["esus-pec" as const, "sistema-is" as const],
+    }));
   }
 
   private async findAttendancesInBothSources(link: PatientLinkRef): Promise<Attendance[]> {
@@ -159,56 +200,65 @@ export class PatientsService {
       (repo, id) => repo.findAttendancesByPatient(id),
       (a) => a.occurredAt,
     );
-    return this.mergeDuplicateAttendances(all);
+    return this.mergeAcrossSources(all, (a) => a.occurredAt, (e, twin) => ({
+      ...e,
+      occurredAt: timeOf(twin.occurredAt) < timeOf(e.occurredAt) ? twin.occurredAt : e.occurredAt,
+      healthUnitName: e.healthUnitName ?? twin.healthUnitName,
+      healthUnitKind: e.healthUnitKind !== "other" ? e.healthUnitKind : twin.healthUnitKind,
+      typeLabel: e.typeLabel ?? twin.typeLabel,
+      professionals: mergeProfessionals(e.professionals, twin.professionals),
+      sources: ["esus-pec" as const, "sistema-is" as const],
+    }));
   }
 
   /**
-   * O mesmo atendimento pode estar nas duas bases. Critério combinado com o
+   * O mesmo registro pode estar nas duas bases. Critério combinado com o
    * cliente: mesmo dia + mesma unidade (por CNES quando as duas bases o
    * tiverem, senão pelo nome normalizado). Vira um card só, com as duas
    * origens em `sources`; o e-SUS PEC é a base principal (tem CBO, CID/CIAP
-   * e documentos). Cada atendimento de uma base casa com no máximo um da
-   * outra, na ordem de horário.
+   * e documentos). Cada registro de uma base casa com no máximo um da
+   * outra, o de horário mais próximo.
    */
-  private async mergeDuplicateAttendances(all: Attendance[]): Promise<Attendance[]> {
+  private async mergeAcrossSources<T extends UnitRef & { id: string }>(
+    all: T[],
+    dateOf: (item: T) => string,
+    merge: (esus: T, sistemaIs: T) => T,
+  ): Promise<T[]> {
     const esus = all.filter((a) => a.sourceSystem === "esus-pec");
     const sistemaIs = all.filter((a) => a.sourceSystem === "sistema-is");
     if (esus.length === 0 || sistemaIs.length === 0) return all;
 
-    const cnes = await this.getHealthUnitCnesMaps();
-    const unitOf = (a: Attendance) => ({
-      cnes: a.healthUnitId ? (cnes[a.sourceSystem].get(a.healthUnitId) ?? null) : null,
-      name: normalizeHealthUnitName(a.healthUnitName),
+    const sameUnit = await this.getUnitMatcher();
+    const usedIs = new Set<string>();
+    const merged = esus.map((e) => {
+      const day = dayKey(dateOf(e));
+      const distance = (x: T) => Math.abs(timeOf(dateOf(x)) - timeOf(dateOf(e)));
+      const twin = sistemaIs
+        .filter((i) => !usedIs.has(i.id) && dayKey(dateOf(i)) === day && sameUnit(e, i))
+        .sort((x, y) => distance(x) - distance(y))[0];
+      if (!twin) return e;
+      usedIs.add(twin.id);
+      return merge(e, twin);
     });
-    const sameUnit = (a: Attendance, b: Attendance) => {
+
+    return [...merged, ...sistemaIs.filter((i) => !usedIs.has(i.id))].sort(
+      (x, y) => timeOf(dateOf(y)) - timeOf(dateOf(x)),
+    );
+  }
+
+  /** Compara unidades de bases diferentes: pelo CNES quando os dois lados o têm, senão pelo nome normalizado. */
+  private async getUnitMatcher(): Promise<(a: UnitRef, b: UnitRef) => boolean> {
+    const cnes = await this.getHealthUnitCnesMaps();
+    const unitOf = (u: UnitRef) => ({
+      cnes: u.healthUnitId ? (cnes[u.sourceSystem as SourceSystem]?.get(u.healthUnitId) ?? null) : null,
+      name: normalizeHealthUnitName(u.healthUnitName),
+    });
+    return (a, b) => {
       const ua = unitOf(a);
       const ub = unitOf(b);
       if (ua.cnes && ub.cnes) return ua.cnes === ub.cnes;
       return !!ua.name && ua.name === ub.name;
     };
-
-    const usedIs = new Set<string>();
-    const merged = esus.map((e) => {
-      const day = dayKey(e.occurredAt);
-      const twin = sistemaIs
-        .filter((i) => !usedIs.has(i.id) && dayKey(i.occurredAt) === day && sameUnit(e, i))
-        .sort((a, b) => Math.abs(timeOf(a.occurredAt) - timeOf(e.occurredAt)) - Math.abs(timeOf(b.occurredAt) - timeOf(e.occurredAt)))[0];
-      if (!twin) return e;
-      usedIs.add(twin.id);
-      return {
-        ...e,
-        occurredAt: timeOf(twin.occurredAt) < timeOf(e.occurredAt) ? twin.occurredAt : e.occurredAt,
-        healthUnitName: e.healthUnitName ?? twin.healthUnitName,
-        healthUnitKind: e.healthUnitKind !== "other" ? e.healthUnitKind : twin.healthUnitKind,
-        typeLabel: e.typeLabel ?? twin.typeLabel,
-        professionals: mergeProfessionals(e.professionals, twin.professionals),
-        sources: ["esus-pec" as const, "sistema-is" as const],
-      };
-    });
-
-    return [...merged, ...sistemaIs.filter((i) => !usedIs.has(i.id))].sort(
-      (a, b) => timeOf(b.occurredAt) - timeOf(a.occurredAt),
-    );
   }
 
   private cnesCache: { at: number; maps: Record<SourceSystem, Map<string, string>> } | null = null;

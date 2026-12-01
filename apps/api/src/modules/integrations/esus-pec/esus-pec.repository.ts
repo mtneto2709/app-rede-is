@@ -116,6 +116,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       professional_name: string | null;
       cbo: string | null;
       unidade_id: string | null;
+      unidade_nome: string | null;
     }>(
       `SELECT
          a.co_prontuario::text || ':' || extract(epoch FROM a.hr_inicial_agendado)::text || ':' || coalesce(a.co_lotacao_agendada::text, '') AS appointment_id,
@@ -123,13 +124,15 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
          sa.no_situacao_agendado AS status_label,
          p.no_civil_profissional AS professional_name,
          cbo.no_cbo AS cbo,
-         l.co_unidade_saude::text AS unidade_id
+         l.co_unidade_saude::text AS unidade_id,
+         us.no_unidade_saude AS unidade_nome
        FROM public.tb_agendado a
        INNER JOIN public.tb_prontuario pront ON pront.co_seq_prontuario = a.co_prontuario
        LEFT JOIN public.tb_situacao_agendado sa ON sa.co_situacao_agendado = a.st_agendado
        LEFT JOIN public.tb_lotacao l ON l.co_ator_papel = a.co_lotacao_agendada
        LEFT JOIN public.tb_prof p ON p.co_seq_prof = l.co_prof
        LEFT JOIN public.tb_cbo cbo ON cbo.co_cbo = l.co_cbo
+       LEFT JOIN public.tb_unidade_saude us ON us.co_seq_unidade_saude = l.co_unidade_saude
        WHERE pront.co_cidadao = $1
        ORDER BY a.hr_inicial_agendado DESC
        LIMIT 500`,
@@ -145,7 +148,13 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       status: classifyAppointmentStatus(row.status_label),
       type: classifyAppointmentType(row.cbo),
       healthUnitId: row.unidade_id,
+      healthUnitName: row.unidade_nome,
+      healthUnitKind: classifyHealthUnitKind(row.unidade_nome),
+      typeLabel: null,
+      professionals: [{ startedAt: row.scheduled_at, name: row.professional_name, cbo: row.cbo }],
       sourceSystem: "esus-pec" as const,
+      sources: ["esus-pec" as const],
+      documents: [],
     }));
   }
 

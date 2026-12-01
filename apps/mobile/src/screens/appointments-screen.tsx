@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Appointment } from "@rede-is/shared-types";
+import type { Appointment, Document } from "@rede-is/shared-types";
 import { useMeQuery } from "@/lib/use-me-query";
 import { useTheme } from "@/theme/theme-provider";
+import { withAlpha } from "@/theme/tone";
 import { Card } from "@/components/screen-list";
 import { ScreenHeader } from "@/components/screen-header";
+import { CareCardHeader, DocumentButtons, ProfessionalsList } from "@/components/care-card-parts";
+import { DocumentViewer } from "@/screens/documents-screen";
 
 const STATUS_LABEL: Record<Appointment["status"], string> = {
   scheduled: "Agendado",
   completed: "Compareceu",
   cancelled: "Cancelado",
-  missed: "Não compareceu",
+  missed: "Faltou",
 };
 
 type Tab = "futuros" | "passados";
@@ -21,12 +24,14 @@ export function AppointmentsScreen() {
   const theme = useTheme();
   const styles = createStyles(theme);
   const [tab, setTab] = useState<Tab>("futuros");
+  const [openDoc, setOpenDoc] = useState<Document | null>(null);
 
+  // Borda e selo da situação: verde = compareceu, vermelho = faltou.
   const statusColor: Record<Appointment["status"], string> = {
-    scheduled: theme.colors.success,
-    completed: theme.colors.textSecondary,
-    cancelled: theme.colors.danger,
-    missed: theme.colors.warning,
+    scheduled: theme.colors.primary,
+    completed: theme.colors.success,
+    cancelled: theme.colors.warning,
+    missed: theme.colors.danger,
   };
 
   const now = Date.now();
@@ -62,23 +67,46 @@ export function AppointmentsScreen() {
         data={items}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 12 }}
-        renderItem={({ item }) => (
-          <Card>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-              <Text style={{ fontWeight: "600", color: theme.colors.textPrimary, flex: 1 }}>
-                {item.professionalName ?? item.specialty ?? "Consulta"}
-              </Text>
-              <Text style={{ color: statusColor[item.status], fontSize: 11, fontWeight: "700" }}>
-                {STATUS_LABEL[item.status]}
-              </Text>
-            </View>
-            {item.specialty && <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>{item.specialty}</Text>}
-            <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>
-              {new Date(item.scheduledAt).toLocaleString("pt-BR")}
-            </Text>
-          </Card>
-        )}
+        renderItem={({ item }) => {
+          const color = statusColor[item.status];
+          return (
+            <Card style={{ gap: 12, borderLeftWidth: 4, borderLeftColor: color }}>
+              <CareCardHeader
+                color={color}
+                unitKind={item.healthUnitKind}
+                unitName={item.healthUnitName}
+                typeLabel={item.typeLabel}
+                date={item.scheduledAt}
+                sources={item.sources?.length ? item.sources : [item.sourceSystem]}
+                extra={
+                  <View
+                    style={{
+                      alignSelf: "flex-start",
+                      marginTop: 2,
+                      backgroundColor: withAlpha(color, "1A"),
+                      borderRadius: 999,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                    }}
+                  >
+                    <Text style={{ color, fontSize: 11, fontWeight: "700" }}>{STATUS_LABEL[item.status]}</Text>
+                  </View>
+                }
+              />
+              <ProfessionalsList
+                professionals={
+                  item.professionals?.length
+                    ? item.professionals
+                    : [{ startedAt: item.scheduledAt, name: item.professionalName, cbo: item.specialty }]
+                }
+                color={color}
+              />
+              <DocumentButtons documents={item.documents ?? []} onOpen={setOpenDoc} />
+            </Card>
+          );
+        }}
       />
+      {openDoc && <DocumentViewer doc={openDoc} onClose={() => setOpenDoc(null)} />}
     </SafeAreaView>
   );
 }

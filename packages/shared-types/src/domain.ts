@@ -55,7 +55,20 @@ export const Appointment = z.object({
   status: z.enum(["scheduled", "completed", "cancelled", "missed"]),
   type: z.enum(["consultation", "exam", "procedure", "vaccination"]),
   healthUnitId: z.string().nullable(),
+  /** Nome da unidade, já resolvido (ver Attendance.healthUnitName). */
+  healthUnitName: z.string().nullable(),
+  /** Tipo da unidade (ícone do card). */
+  healthUnitKind: z.lazy(() => HealthUnitKind),
+  /** Tipo de atendimento na base de origem, quando houver (o Sistema IS tem; o agendamento do e-SUS não). */
+  typeLabel: z.string().nullable(),
+  /** Profissional do agendamento, no mesmo formato dos atendimentos (hora, nome e CBO). */
+  professionals: z.array(z.lazy(() => AttendanceProfessional)),
+  /** Base de origem principal (e-SUS PEC quando o agendamento existe nas duas). */
   sourceSystem: SourceSystem,
+  /** Todas as bases onde o agendamento foi encontrado (mesmo dia e unidade). */
+  sources: z.array(SourceSystem),
+  /** Documentos do atendimento do mesmo dia e unidade. Preenchido só na lista de agendamentos. */
+  documents: z.array(z.lazy(() => Document)),
 });
 export type Appointment = z.infer<typeof Appointment>;
 

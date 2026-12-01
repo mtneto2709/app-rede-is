@@ -1,25 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import type { Appointment } from "@rede-is/shared-types";
+import type { Appointment, Document } from "@rede-is/shared-types";
 import { useMeQuery } from "@/lib/use-me-query";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DocumentViewer } from "@/components/document-viewer";
+import { CareCardHeader, DocumentButtons, ProfessionalsList } from "@/components/care-card-parts";
+import { TONE_BG, TONE_BORDER, TONE_TEXT, type Tone } from "@/lib/tone";
 
 const STATUS_LABEL: Record<Appointment["status"], string> = {
   scheduled: "Agendado",
   completed: "Compareceu",
   cancelled: "Cancelado",
-  missed: "Não compareceu",
+  missed: "Faltou",
 };
 
-const STATUS_TONE: Record<Appointment["status"], "success" | "warning" | "danger" | "neutral"> = {
-  scheduled: "success",
-  completed: "neutral",
-  cancelled: "danger",
-  missed: "warning",
+/** Borda e selo da situação: verde = compareceu, vermelho = faltou. */
+const STATUS_TONE: Record<Appointment["status"], Tone> = {
+  scheduled: "primary",
+  completed: "success",
+  cancelled: "warning",
+  missed: "danger",
 };
 
 type Tab = "futuros" | "passados";
@@ -27,6 +30,7 @@ type Tab = "futuros" | "passados";
 export function AppointmentsPageClient() {
   const { data, isLoading, error } = useMeQuery<Appointment[]>("appointments");
   const [tab, setTab] = useState<Tab>("futuros");
+  const [openDoc, setOpenDoc] = useState<Document | null>(null);
 
   const now = Date.now();
   const futuros = data?.filter((a) => new Date(a.scheduledAt).getTime() > now) ?? [];
@@ -66,22 +70,38 @@ export function AppointmentsPageClient() {
               {tab === "futuros" ? "Nenhum agendamento futuro no momento." : "Nenhum agendamento passado encontrado."}
             </p>
           )}
-          {items.map((appointment) => (
-            <Card key={appointment.id} className="p-4 space-y-1">
-              <div className="flex justify-between items-start">
-                <p className="font-medium text-sm">
-                  {appointment.professionalName ?? appointment.specialty ?? "Consulta"}
-                </p>
-                <Badge tone={STATUS_TONE[appointment.status]}>{STATUS_LABEL[appointment.status]}</Badge>
-              </div>
-              <p className="text-xs text-text-secondary">{appointment.specialty}</p>
-              <p className="text-xs text-text-secondary">
-                {new Date(appointment.scheduledAt).toLocaleString("pt-BR")}
-              </p>
-            </Card>
-          ))}
+          {items.map((appointment) => {
+            const tone = STATUS_TONE[appointment.status];
+            return (
+              <Card key={appointment.id} className={`p-4 space-y-3 border-l-4 ${TONE_BORDER[tone]}`}>
+                <CareCardHeader
+                  tone={tone}
+                  unitKind={appointment.healthUnitKind}
+                  unitName={appointment.healthUnitName}
+                  typeLabel={appointment.typeLabel}
+                  date={appointment.scheduledAt}
+                  sources={appointment.sources?.length ? appointment.sources : [appointment.sourceSystem]}
+                  extra={
+                    <span className={`inline-block mt-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE_BG[tone]} ${TONE_TEXT[tone]}`}>
+                      {STATUS_LABEL[appointment.status]}
+                    </span>
+                  }
+                />
+                <ProfessionalsList
+                  professionals={
+                    appointment.professionals?.length
+                      ? appointment.professionals
+                      : [{ startedAt: appointment.scheduledAt, name: appointment.professionalName, cbo: appointment.specialty }]
+                  }
+                  tone={tone}
+                />
+                <DocumentButtons documents={appointment.documents ?? []} onOpen={setOpenDoc} />
+              </Card>
+            );
+          })}
         </div>
       </div>
+      {openDoc && <DocumentViewer doc={openDoc} onClose={() => setOpenDoc(null)} />}
     </div>
   );
 }

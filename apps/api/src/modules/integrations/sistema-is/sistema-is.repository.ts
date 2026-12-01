@@ -77,7 +77,13 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       status: "completed" as const,
       type: classifyAppointmentType(row.tipoatendimento),
       healthUnitId: row.fkunidadesaude,
+      healthUnitName: row.unidadesaude,
+      healthUnitKind: classifyHealthUnitKind(row.unidadesaude),
+      typeLabel: row.tipoatendimento,
+      professionals: [{ startedAt: row.dataentrada, name: row.interveniente, cbo: row.especialidade }],
       sourceSystem: "sistema-is" as const,
+      sources: ["sistema-is" as const],
+      documents: [],
     }));
   }
 
