@@ -7,6 +7,7 @@ import type {
   DashboardStats,
   Document,
   HealthSummary,
+  HealthUnit,
   PatientProfileSummary,
   SourceSystem,
   VaccinationCardResponse,
@@ -385,9 +386,56 @@ export class PatientsService {
     return [...messageAlerts, ...appointmentAlerts];
   }
 
-  async getHealthUnits(tenantId: string, userId: string, ip?: string) {
-    const link = await this.requireLink(userId);
-    const result = await this.repositoryFor(link.sourceSystem).findHealthUnits();
+  /**
+   * Unidades das duas bases. A mesma unidade (mesmo CNES, ou mesmo nome
+   * normalizado na falta dele) vira um card só; o Sistema IS é a base
+   * principal aqui (tem endereço, telefone e coordenadas). A fila de hoje
+   * vem do e-SUS PEC; unidade sem e-SUS fica com `queue: null`. Cada base é
+   * opcional: se uma falhar, a lista sai com a outra.
+   */
+  async getHealthUnits(tenantId: string, userId: string, ip?: string): Promise<HealthUnit[]> {
+    await this.requireLink(userId);
+    const safe = <T>(label: string, promise: Promise<T>, fallback: T) =>
+      promise.catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        this.logger.error(`Falha ao buscar ${label}: ${message}`);
+        return fallback;
+      });
+
+    const [isUnits, esusUnits, queues] = await Promise.all([
+      safe("unidades do Sistema IS", this.sistemaIs.findHealthUnits(), [] as HealthUnit[]),
+      safe("unidades do e-SUS PEC", this.esusPec.findHealthUnits(), [] as HealthUnit[]),
+      safe("fila do dia no e-SUS PEC", this.esusPec.findTodayQueueByUnit(), new Map<string, { awaitingTriage: number; awaitingConsultation: number }>()),
+    ]);
+
+    const updatedAt = new Date().toISOString();
+    const queueOf = (esusUnitId: string) => ({ awaitingTriage: 0, awaitingConsultation: 0, ...queues.get(esusUnitId), updatedAt });
+    const sameUnit = (a: HealthUnit, b: HealthUnit) => {
+      if (a.cnes && b.cnes) return a.cnes === b.cnes;
+      const na = normalizeHealthUnitName(a.name);
+      return !!na && na === normalizeHealthUnitName(b.name);
+    };
+
+    const usedEsus = new Set<string>();
+    const merged: HealthUnit[] = isUnits.map((unit) => {
+      const twin = esusUnits.find((e) => !usedEsus.has(e.id) && sameUnit(unit, e));
+      if (!twin) return unit;
+      usedEsus.add(twin.id);
+      return {
+        ...unit,
+        kind: unit.kind !== "other" ? unit.kind : twin.kind,
+        cnes: unit.cnes ?? twin.cnes,
+        sources: ["sistema-is" as const, "esus-pec" as const],
+        queue: queueOf(twin.id),
+      };
+    });
+    const esusOnly = esusUnits.filter((e) => !usedEsus.has(e.id)).map((e) => ({ ...e, queue: queueOf(e.id) }));
+
+    const result = [...merged, ...esusOnly]
+      // Ids prefixados pela base: os números das duas bases podem coincidir.
+      .map((unit) => ({ ...unit, id: `${unit.sourceSystem}:${unit.id}` }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
     await this.logRead(tenantId, userId, "patients.health_units.read", ip);
     return result;
   }

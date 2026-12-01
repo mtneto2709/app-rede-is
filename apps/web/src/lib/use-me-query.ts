@@ -11,7 +11,13 @@ interface QueryState<T> {
 }
 
 /** Hook simples de data-fetching para os endpoints `/me/**` autenticados. */
-export function useMeQuery<T>(path: string): QueryState<T> {
+/**
+ * `refreshMs`: recarrega em segundo plano nesse intervalo (ex.: fila do dia
+ * nas Unidades), mantendo os dados atuais na tela enquanto busca; uma falha
+ * nessa recarga não apaga o que já está sendo mostrado.
+ */
+export function useMeQuery<T>(path: string, options?: { refreshMs?: number }): QueryState<T> {
+  const refreshMs = options?.refreshMs;
   const { accessToken, isLoading: authLoading } = useAuth();
   const [state, setState] = useState<QueryState<T>>({ data: null, isLoading: true, error: null });
 
@@ -33,10 +39,21 @@ export function useMeQuery<T>(path: string): QueryState<T> {
         if (!cancelled) setState({ data: null, isLoading: false, error: err.message });
       });
 
+    const timer = refreshMs
+      ? setInterval(() => {
+          fetchMe<T>(path, accessToken)
+            .then((data) => {
+              if (!cancelled) setState({ data, isLoading: false, error: null });
+            })
+            .catch(() => {});
+        }, refreshMs)
+      : null;
+
     return () => {
       cancelled = true;
+      if (timer) clearInterval(timer);
     };
-  }, [path, accessToken, authLoading]);
+  }, [path, accessToken, authLoading, refreshMs]);
 
   return state;
 }

@@ -164,9 +164,30 @@ export const HealthUnit = z.object({
   openingHours: z.string().nullable(),
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
+  /** Tipo da unidade (ícone do card) — mais detalhado que `type`. */
+  kind: z.lazy(() => HealthUnitKind),
+  cnes: z.string().nullable(),
+  /** Base de origem principal (Sistema IS quando a unidade está nas duas: tem endereço e coordenadas). */
   sourceSystem: SourceSystem,
+  /** Todas as bases onde a unidade foi encontrada (mesmo CNES). */
+  sources: z.array(SourceSystem),
+  /** Fila de hoje na unidade, ou null quando não há essa informação (unidade sem e-SUS PEC). */
+  queue: z.lazy(() => HealthUnitQueue).nullable(),
 });
 export type HealthUnit = z.infer<typeof HealthUnit>;
+
+/**
+ * Fila do dia na unidade (lista de atendimento do e-SUS PEC, `tb_atend`):
+ * quem está aguardando sem classificação de risco ainda (acolhimento /
+ * escuta inicial) e quem já passou pelo acolhimento e aguarda a consulta
+ * com médico ou enfermeiro.
+ */
+export const HealthUnitQueue = z.object({
+  awaitingTriage: z.number(),
+  awaitingConsultation: z.number(),
+  updatedAt: z.string(), // ISO 8601
+});
+export type HealthUnitQueue = z.infer<typeof HealthUnitQueue>;
 
 /**
  * Uma dose da caderneta de vacinação — cruza o calendário vacinal (PNI,

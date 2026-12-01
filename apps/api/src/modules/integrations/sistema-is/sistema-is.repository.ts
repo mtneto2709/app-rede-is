@@ -184,9 +184,10 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       telefone2: string | null;
       latitude: string | null;
       longitude: string | null;
+      cnes: string | null;
     }>(
       `SELECT u.pkunidadesaude::text AS pkunidadesaude, u.unidadesaude, u.endereco, u.numero,
-              u.telefone1, u.telefone2, u.latitude, u.longitude
+              u.telefone1, u.telefone2, u.latitude, u.longitude, x.cnes::text AS cnes
        FROM sotech.cdg_unidadesaude u
        INNER JOIN sotech.cdx_unidadesaude x ON x.fkunidadesaude = u.pkunidadesaude
        WHERE u.ativo = true AND x.fkmantenedora IS NOT NULL
@@ -203,7 +204,11 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       openingHours: null,
       latitude: parseCoordinate(row.latitude),
       longitude: parseCoordinate(row.longitude),
+      kind: classifyHealthUnitKind(row.unidadesaude),
+      cnes: row.cnes ? row.cnes.replace(/\D/g, "") : null,
       sourceSystem: "sistema-is" as const,
+      sources: ["sistema-is" as const],
+      queue: null,
     }));
   }
 

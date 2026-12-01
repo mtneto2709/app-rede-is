@@ -38,7 +38,7 @@ export function classifyHealthUnitKind(name: string | null | undefined): HealthU
   if (/\bUPA\b|PRONTO.?(SOCORRO|ATENDIMENTO)|\bSAMU\b|URGENCIA|EMERGENCIA/.test(n)) return "emergency";
   if (/LABORAT/.test(n)) return "laboratory";
   if (/FARMACIA/.test(n)) return "pharmacy";
-  if (/POLICLINICA|ESPECIALIDADE|AMBULATORIO|\bCER\b|REABILITA|CLINICA/.test(n)) return "specialty";
+  if (/POLICLINICA|ESPECIALIDADE|AMBULATORIO|\bCER\b|REABILITA|FISIOTERAPIA|CLINICA/.test(n)) return "specialty";
   if (/\bUBS\b|\bUAPS\b|\bUSF\b|\bESF\b|\bUAP\b|POSTO DE SAUDE|CENTRO DE SAUDE|UNIDADE BASICA|ATENCAO PRIMARIA|SAUDE DA FAMILIA/.test(n))
     return "primaryCare";
   return "other";

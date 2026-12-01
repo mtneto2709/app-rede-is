@@ -13,7 +13,7 @@ import { TYPE_ICON, TYPE_LABEL } from "@/screens/documents-screen";
  */
 
 /** Ícone por tipo de unidade (ver HealthUnitKind). */
-const UNIT_ICON: Record<HealthUnitKind, keyof typeof MaterialCommunityIcons.glyphMap> = {
+export const UNIT_ICON: Record<HealthUnitKind, keyof typeof MaterialCommunityIcons.glyphMap> = {
   primaryCare: "home-plus-outline",
   hospital: "hospital-building",
   emergency: "ambulance",
@@ -25,7 +25,20 @@ const UNIT_ICON: Record<HealthUnitKind, keyof typeof MaterialCommunityIcons.glyp
   other: "hospital-marker",
 };
 
-const DIVIDER = { borderTopWidth: 1, borderTopColor: "rgba(0,0,0,0.05)", paddingTop: 8 } as const;
+/** Nome por tipo de unidade (ver HealthUnitKind). */
+export const UNIT_KIND_LABEL: Record<HealthUnitKind, string> = {
+  primaryCare: "Atenção primária",
+  hospital: "Hospital",
+  emergency: "Urgência e emergência",
+  caps: "CAPS",
+  specialty: "Especialidades",
+  dental: "Odontologia",
+  laboratory: "Laboratório",
+  pharmacy: "Farmácia",
+  other: "Unidade de saúde",
+};
+
+export const DIVIDER = { borderTopWidth: 1, borderTopColor: "rgba(0,0,0,0.05)", paddingTop: 8 } as const;
 
 const formatTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "--:--";

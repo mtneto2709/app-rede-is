@@ -13,7 +13,7 @@ import { TONE_BG, TONE_TEXT, type Tone } from "@/lib/tone";
  */
 
 /** Ícone por tipo de unidade (ver HealthUnitKind). */
-const UNIT_ICON: Record<HealthUnitKind, LucideIcon> = {
+export const UNIT_ICON: Record<HealthUnitKind, LucideIcon> = {
   primaryCare: HousePlus,
   hospital: Hospital,
   emergency: Ambulance,
@@ -23,6 +23,19 @@ const UNIT_ICON: Record<HealthUnitKind, LucideIcon> = {
   laboratory: FlaskConical,
   pharmacy: Pill,
   other: MapPin,
+};
+
+/** Nome por tipo de unidade (ver HealthUnitKind). */
+export const UNIT_KIND_LABEL: Record<HealthUnitKind, string> = {
+  primaryCare: "Atenção primária",
+  hospital: "Hospital",
+  emergency: "Urgência e emergência",
+  caps: "CAPS",
+  specialty: "Especialidades",
+  dental: "Odontologia",
+  laboratory: "Laboratório",
+  pharmacy: "Farmácia",
+  other: "Unidade de saúde",
 };
 
 const formatTime = (iso: string | null) =>

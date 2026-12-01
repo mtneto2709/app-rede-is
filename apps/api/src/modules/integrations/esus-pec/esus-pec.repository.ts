@@ -914,9 +914,10 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
    * há coluna de tipo confirmada.
    */
   async findHealthUnits(): Promise<HealthUnit[]> {
-    const rows = await this.pool.query<{ co_seq_unidade_saude: string; no_unidade_saude: string }>(
-      `SELECT co_seq_unidade_saude::text AS co_seq_unidade_saude, no_unidade_saude
+    const rows = await this.pool.query<{ co_seq_unidade_saude: string; no_unidade_saude: string; nu_cnes: string | null }>(
+      `SELECT co_seq_unidade_saude::text AS co_seq_unidade_saude, no_unidade_saude, nu_cnes::text AS nu_cnes
        FROM public.tb_unidade_saude
+       WHERE st_ativo = 1
        ORDER BY no_unidade_saude`,
     );
 
@@ -924,6 +925,8 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       id: row.co_seq_unidade_saude,
       name: row.no_unidade_saude,
       type: classifyHealthUnitType(row.no_unidade_saude),
+      kind: classifyHealthUnitKind(row.no_unidade_saude),
+      cnes: row.nu_cnes ? row.nu_cnes.replace(/\D/g, "") : null,
       address: null,
       phone: null,
       specialties: [],
@@ -931,8 +934,33 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       latitude: null,
       longitude: null,
       sourceSystem: "esus-pec" as const,
+      sources: ["esus-pec" as const],
+      queue: null,
     }));
   }
+
+  /**
+   * Fila de hoje por unidade, a partir da lista de atendimento (`tb_atend`).
+   * Conferido nas tabelas de domínio deste e-SUS:
+   *  - `st_atend` -> `tb_status_atend`: 1 = AGUARDANDO_ATENDIMENTO;
+   *  - `co_classificacao_risco` -> `tb_classificacao_risco`: 0 = NAO_CLASSIFICADO
+   *    (ainda não passou pela escuta inicial / acolhimento); os demais são a
+   *    classificação feita no acolhimento.
+   * "Aguardando acolhimento" = aguardando e não classificado; "aguardando
+   * consulta" = aguardando e já classificado. Só conta o que entrou hoje.
+   */
+  async findTodayQueueByUnit(): Promise<Map<string, { awaitingTriage: number; awaitingConsultation: number }>> {
+    const rows = await this.pool.query<{ unidade: string; triagem: number; consulta: number }>(
+      `SELECT co_unidade_saude::text AS unidade,
+              count(*) FILTER (WHERE coalesce(co_classificacao_risco::text, '0') = '0')::int AS triagem,
+              count(*) FILTER (WHERE coalesce(co_classificacao_risco::text, '0') <> '0')::int AS consulta
+       FROM public.tb_atend
+       WHERE st_atend::text = '1' AND dt_inicio >= current_date AND dt_inicio < current_date + 1
+       GROUP BY co_unidade_saude`,
+    );
+    return new Map(rows.map((r) => [r.unidade, { awaitingTriage: r.triagem, awaitingConsultation: r.consulta }]));
+  }
+
 
   /**
    * Confirmado: `public.tb_calendario_vacinal` liga imunobiológico + dose
