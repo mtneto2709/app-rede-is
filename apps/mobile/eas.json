@@ -46,7 +46,7 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_TENANT_SLUG": "rede-is",
-        "EXPO_PUBLIC_API_BASE_URL": "TODO: URL de producao da API para este cliente"
+        "EXPO_PUBLIC_API_BASE_URL": "https://api-redeis.redeis.app.br"
       }
     },
     "rede-is-preview": {
@@ -54,7 +54,7 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_TENANT_SLUG": "rede-is",
-        "EXPO_PUBLIC_API_BASE_URL": "https://protozoan-trimness-shortcut.ngrok-free.dev"
+        "EXPO_PUBLIC_API_BASE_URL": "https://api-redeis.redeis.app.br"
       }
     }
   },

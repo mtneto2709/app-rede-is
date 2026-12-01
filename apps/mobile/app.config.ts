@@ -49,7 +49,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: theme.branding.appName,
     slug: `rede-is-${theme.slug}`,
     scheme: `redeis-${theme.slug}`,
-    version: "1.0.0",
+    // Nome de versão visto na loja. Precisa ser maior que o do app que já
+    // está publicado no pacote com.sotech.zerafila.zerafila (Zera Fila, 1.0.5).
+    // O versionCode é controlado pelo EAS (appVersionSource "remote").
+    version: "2.0.0",
     orientation: "portrait",
     icon: iconPath,
     // SDK 57 removeu `splash` do topo do config — vira config do plugin
@@ -83,6 +86,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: theme.mobile.androidPackage,
+      // App de saúde: não copiar dados do app para o backup na nuvem do Google.
+      allowBackup: false,
+      // Permissões que o Expo inclui por padrão e o app não usa. Sem elas a
+      // Play não pede justificativa (armazenamento / sobrepor outros apps).
+      blockedPermissions: [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+      ],
       adaptiveIcon: {
         foregroundImage: iconPath,
         backgroundColor: theme.colors.background,
