@@ -21,7 +21,7 @@ import {
   classifyAttendanceCategory,
   classifyAttendanceType,
 } from "../../../common/utils/attendance-classification";
-import { classifyHealthUnitType } from "../../../common/utils/health-unit-classification";
+import { classifyHealthUnitKind, classifyHealthUnitType } from "../../../common/utils/health-unit-classification";
 import { classifyDiagnosedCondition } from "../../../common/utils/diagnosed-condition-classification";
 import { htmlToText } from "../../../common/utils/html-to-text";
 import type {
@@ -163,22 +163,66 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
    */
   async findAttendancesByPatient(patientId: string): Promise<Attendance[]> {
     const rows = await this.findAttendanceRows(patientId);
-    return rows.map((row) => ({
-      id: row.co_seq_atend_prof,
-      patientId,
-      professionalName: row.no_civil_profissional,
-      specialty: row.no_cbo,
-      occurredAt: row.dt_inicio,
-      diagnosis: row.cid10s && row.cid10s.length > 0 ? row.cid10s.join(", ") : null,
-      ciap2: row.ciap2s && row.ciap2s.length > 0 ? row.ciap2s.join(", ") : null,
-      prescription: null,
-      healthUnitId: row.co_unidade_saude,
-      healthUnitName: row.no_unidade_saude,
-      typeLabel: row.no_tipo_atend_prof,
-      category: classifyAttendanceCategory(row.no_tipo_atend_prof),
-      type: classifyAttendanceType(row.no_tipo_atend_prof),
-      sourceSystem: "esus-pec" as const,
-    }));
+
+    // Uma linha por profissional (tb_atend_prof); o card é por atendimento
+    // (tb_atend), com os profissionais listados por horário.
+    const byEncounter = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = byEncounter.get(row.co_seq_atend) ?? [];
+      list.push(row);
+      byEncounter.set(row.co_seq_atend, list);
+    }
+
+    return [...byEncounter.entries()].map(([encounterId, items]) => {
+      const sorted = [...items].sort((a, b) => new Date(a.dt_inicio).getTime() - new Date(b.dt_inicio).getTime());
+      const first = sorted[0]!;
+      const cid10s = [...new Set(sorted.flatMap((item) => item.cid10s ?? []))];
+      const ciap2s = [...new Set(sorted.flatMap((item) => item.ciap2s ?? []))];
+      const typeLabel = sorted.find((item) => item.no_tipo_atend_prof)?.no_tipo_atend_prof ?? null;
+      return {
+        id: encounterId,
+        patientId,
+        professionalName: first.no_civil_profissional,
+        specialty: first.no_cbo,
+        occurredAt: first.dt_inicio,
+        diagnosis: cid10s.length > 0 ? cid10s.join(", ") : null,
+        ciap2: ciap2s.length > 0 ? ciap2s.join(", ") : null,
+        prescription: null,
+        healthUnitId: first.co_unidade_saude,
+        healthUnitName: first.no_unidade_saude,
+        healthUnitKind: classifyHealthUnitKind(first.no_unidade_saude),
+        typeLabel,
+        category: classifyAttendanceCategory(typeLabel),
+        type: classifyAttendanceType(typeLabel),
+        professionals: sorted.map((item) => ({
+          startedAt: item.dt_inicio,
+          name: item.no_civil_profissional,
+          cbo: item.no_cbo,
+        })),
+        sourceSystem: "esus-pec" as const,
+        sources: ["esus-pec" as const],
+        documents: [],
+      };
+    });
+  }
+
+  /**
+   * CNES de cada unidade (id -> CNES), para reconhecer o mesmo atendimento
+   * nas duas bases. `nu_cnes` é a coluna padrão do e-SUS PEC, mas não foi
+   * conferida contra o DDL deste cliente — por isso isolada: se falhar, a
+   * comparação cai para o nome da unidade.
+   */
+  async getHealthUnitCnesMap(): Promise<Map<string, string>> {
+    try {
+      const rows = await this.pool.query<{ id: string; cnes: string | null }>(
+        `SELECT co_seq_unidade_saude::text AS id, nu_cnes::text AS cnes FROM public.tb_unidade_saude`,
+      );
+      return new Map(rows.filter((r) => r.cnes).map((r) => [r.id, r.cnes!.replace(/\D/g, "")]));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Falha ao buscar CNES das unidades (nu_cnes) no e-SUS PEC: ${message}`);
+      return new Map();
+    }
   }
 
   /**
@@ -198,6 +242,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
   private async findAttendanceRows(patientId: string): Promise<
     {
       co_seq_atend_prof: string;
+        co_seq_atend: string;
       dt_inicio: string;
       co_unidade_saude: string | null;
       no_unidade_saude: string | null;
@@ -208,7 +253,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       ciap2s: string[] | null;
     }[]
   > {
-    const baseSelect = `SELECT ap.co_seq_atend_prof::text AS co_seq_atend_prof, ap.dt_inicio,
+    const baseSelect = `SELECT ap.co_seq_atend_prof::text AS co_seq_atend_prof, a.co_seq_atend::text AS co_seq_atend, ap.dt_inicio,
               a.co_unidade_saude::text AS co_unidade_saude, us.no_unidade_saude,
               prof.no_civil_profissional, cbo.no_cbo,
               cid_a.cid10s`;
@@ -249,6 +294,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
     try {
       const rows = await this.pool.query<{
         co_seq_atend_prof: string;
+        co_seq_atend: string;
         dt_inicio: string;
         co_unidade_saude: string | null;
         no_unidade_saude: string | null;
@@ -267,6 +313,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
 
     const rows = await this.pool.query<{
       co_seq_atend_prof: string;
+        co_seq_atend: string;
       dt_inicio: string;
       co_unidade_saude: string | null;
       no_unidade_saude: string | null;
@@ -338,12 +385,14 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
         dt_afastamento: string | null;
         no_cid10: string | null;
         atend_at: string | null;
+        atend_id: string | null;
         no_civil_profissional: string | null;
         no_cbo: string | null;
         no_unidade_saude: string | null;
       }>(
         `SELECT at.co_seq_atestado::text AS co_seq_atestado, at.nu_dias, at.ds_atestado, at.dt_afastamento, cid.no_cid10,
-                ap.dt_inicio AS atend_at, prof.no_civil_profissional, cbo.no_cbo, us.no_unidade_saude
+                ap.dt_inicio AS atend_at, prof.no_civil_profissional, cbo.no_cbo, us.no_unidade_saude,
+                a.co_seq_atend::text AS atend_id
          FROM public.tb_atestado at
          INNER JOIN public.tb_prontuario p ON p.co_seq_prontuario = at.co_prontuario
          LEFT JOIN public.tb_atend_prof ap ON ap.co_seq_atend_prof = at.co_atend_prof
@@ -365,6 +414,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
           title: "Atestado Médico",
           type: "certificate" as const,
           issuedAt: (row.atend_at ?? row.dt_afastamento) as string,
+          attendanceId: row.atend_id,
           professionalName: row.no_civil_profissional,
           description: row.nu_dias ? `${row.nu_dias} dia(s) de afastamento` : row.no_cid10,
           fileUrl: null,
@@ -428,6 +478,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       const rows = await this.pool.query<{
         co_seq_receita_medicamento: string;
         co_seq_atend_prof: string;
+        atend_id: string;
         dt_inicio: string;
         no_principio_ativo: string | null;
         ds_concentracao: string | null;
@@ -453,7 +504,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
         no_unidade_saude: string | null;
       }>(
         `SELECT r.co_seq_receita_medicamento::text AS co_seq_receita_medicamento,
-                ap.co_seq_atend_prof::text AS co_seq_atend_prof, ap.dt_inicio,
+                ap.co_seq_atend_prof::text AS co_seq_atend_prof, a.co_seq_atend::text AS atend_id, ap.dt_inicio,
                 med.no_principio_ativo, med.ds_concentracao, med.ds_unidade_fornecimento,
                 r.no_posologia, r.qt_receitada, r.st_uso_continuo, r.dt_inicio_tratamento, r.dt_fim_tratamento,
                 r.qt_duracao_tratamento, r.ds_dose, r.ds_frequencia_dose, r.st_interrompido,
@@ -484,6 +535,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
           title: "Receita Médica",
           type: "prescription" as const,
           issuedAt: first.dt_inicio,
+          attendanceId: first.atend_id,
           professionalName: first.no_civil_profissional,
           description: `${items.length} medicamento(s)`,
           fileUrl: null,
@@ -609,12 +661,14 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
         ds_especialidade: string | null;
         no_cid10: string | null;
         dt_inicio: string;
+        atend_id: string;
         no_civil_profissional: string | null;
         no_cbo: string | null;
         no_unidade_saude: string | null;
       }>(
         `SELECT enc.co_seq_encaminhamento::text AS co_seq_encaminhamento, enc.ds_especialidade, cid.no_cid10,
-                ap.dt_inicio, prof.no_civil_profissional, cbo.no_cbo, us.no_unidade_saude
+                ap.dt_inicio, prof.no_civil_profissional, cbo.no_cbo, us.no_unidade_saude,
+                a.co_seq_atend::text AS atend_id
          FROM public.tb_encaminhamento_externo enc
          ${this.atendProfContextJoin.replace("{{FK}}", "enc.co_atend_prof")}
          LEFT JOIN public.tb_cid10 cid ON cid.co_cid10 = enc.co_cid10
@@ -628,6 +682,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
         title: row.ds_especialidade ? `Encaminhamento — ${row.ds_especialidade}` : "Encaminhamento",
         type: "referral" as const,
         issuedAt: row.dt_inicio,
+        attendanceId: row.atend_id,
         professionalName: row.no_civil_profissional,
         description: row.no_cid10,
         fileUrl: null,
@@ -723,6 +778,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       const rows = await this.pool.query<{
         co_seq_exame_requisitado: string;
         co_requisicao_exame: string | null;
+        atend_id: string | null;
         st_conferido: number | null;
         dt_solicitacao: string | null;
         dt_realizacao: string | null;
@@ -738,6 +794,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
       }>(
         `SELECT er.co_seq_exame_requisitado::text AS co_seq_exame_requisitado,
                 er.co_requisicao_exame::text AS co_requisicao_exame,
+                ap_sol.co_atend::text AS atend_id,
                 er.st_conferido, er.dt_solicitacao, er.dt_realizacao, er.dt_resultado,
                 er.ds_resultado, er.ds_observacao, proc.no_proced,
                 prof_sol.no_civil_profissional AS no_civil_profissional_sol, cbo_sol.no_cbo AS no_cbo_sol,
@@ -786,6 +843,7 @@ export class EsusPecRepository implements PatientSourceRepository, OnModuleDestr
           patientId,
           title: "Requisição de Exames",
           type: "exam" as const,
+          attendanceId: first.atend_id,
           issuedAt: first.dt_solicitacao ?? first.dt_realizacao ?? first.dt_resultado ?? new Date().toISOString(),
           professionalName: first.no_civil_profissional_sol,
           description: `${items.length} exame(s)`,

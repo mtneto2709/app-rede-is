@@ -82,6 +82,33 @@ export const AttendanceCategory = z.enum([
 ]);
 export type AttendanceCategory = z.infer<typeof AttendanceCategory>;
 
+/**
+ * Tipo da unidade de saúde para o ícone do card de atendimento, derivado por
+ * palavra-chave do nome da unidade (nenhuma das bases tem coluna de tipo
+ * confirmada) — ver classifyHealthUnitKind na API.
+ */
+export const HealthUnitKind = z.enum([
+  "primaryCare", // UBS, UAPS, USF, posto/centro de saúde
+  "hospital", // hospital, maternidade
+  "emergency", // UPA, pronto-socorro, pronto atendimento
+  "caps", // CAPS (atenção psicossocial)
+  "specialty", // policlínica, centro de especialidades, ambulatório
+  "dental", // CEO (centro de especialidades odontológicas)
+  "laboratory",
+  "pharmacy",
+  "other",
+]);
+export type HealthUnitKind = z.infer<typeof HealthUnitKind>;
+
+/** Um profissional dentro do atendimento — um atendimento pode ter vários, cada um no seu horário. */
+export const AttendanceProfessional = z.object({
+  startedAt: z.string().nullable(), // ISO 8601
+  name: z.string().nullable(),
+  /** CBO (e-SUS PEC) ou especialidade (Sistema IS, que não tem CBO mapeado). */
+  cbo: z.string().nullable(),
+});
+export type AttendanceProfessional = z.infer<typeof AttendanceProfessional>;
+
 export const Attendance = z.object({
   id: z.string(),
   patientId: z.string(),
@@ -99,7 +126,16 @@ export const Attendance = z.object({
   typeLabel: z.string().nullable(),
   category: AttendanceCategory,
   type: z.enum(["consultation", "emergency", "routine"]),
+  /** Tipo da unidade (ícone do card). */
+  healthUnitKind: HealthUnitKind,
+  /** Profissionais do atendimento em ordem de horário. `professionalName`/`specialty` continuam com o primeiro, por compatibilidade. */
+  professionals: z.array(AttendanceProfessional),
+  /** Base de origem principal (e-SUS PEC quando o atendimento existe nas duas). */
   sourceSystem: SourceSystem,
+  /** Todas as bases onde o atendimento foi encontrado — duas quando o mesmo atendimento (mesmo dia e unidade) está no e-SUS PEC e no Sistema IS. */
+  sources: z.array(SourceSystem),
+  /** Documentos (receita, atestado, encaminhamento, exames) emitidos neste atendimento. Preenchido só na lista de atendimentos. */
+  documents: z.array(z.lazy(() => Document)),
 });
 export type Attendance = z.infer<typeof Attendance>;
 
@@ -230,6 +266,8 @@ export const Document = z.object({
   fileUrl: z.string().nullable(),
   /** Campos estruturados pra montar uma visualização quando não há `fileUrl`. */
   content: DocumentContent.nullable(),
+  /** Atendimento (encontro) em que o documento foi emitido, na base de origem — liga o documento ao card de atendimento. */
+  attendanceId: z.string().nullable(),
   sourceSystem: SourceSystem,
 });
 export type Document = z.infer<typeof Document>;

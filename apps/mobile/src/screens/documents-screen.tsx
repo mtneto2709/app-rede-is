@@ -8,7 +8,7 @@ import { withAlpha } from "@/theme/tone";
 import { ScreenHeader } from "@/components/screen-header";
 import { Card } from "@/components/screen-list";
 
-const TYPE_LABEL: Record<Document["type"], string> = {
+export const TYPE_LABEL: Record<Document["type"], string> = {
   prescription: "Receita",
   exam: "Exame",
   certificate: "Atestado",
@@ -16,7 +16,7 @@ const TYPE_LABEL: Record<Document["type"], string> = {
   report: "Relatório",
 };
 
-const TYPE_ICON: Record<Document["type"], keyof typeof Ionicons.glyphMap> = {
+export const TYPE_ICON: Record<Document["type"], keyof typeof Ionicons.glyphMap> = {
   prescription: "medical-outline",
   exam: "flask-outline",
   certificate: "ribbon-outline",
@@ -67,7 +67,7 @@ function buildDocumentText(doc: Document): string {
   return lines.join("\n");
 }
 
-function DocumentViewer({ doc, onClose }: { doc: Document; onClose: () => void }) {
+export function DocumentViewer({ doc, onClose }: { doc: Document; onClose: () => void }) {
   const theme = useTheme();
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>

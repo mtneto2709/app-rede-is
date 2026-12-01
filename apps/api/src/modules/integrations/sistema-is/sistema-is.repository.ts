@@ -8,7 +8,7 @@ import {
   classifyAttendanceCategory,
   classifyAttendanceType,
 } from "../../../common/utils/attendance-classification";
-import { classifyHealthUnitType } from "../../../common/utils/health-unit-classification";
+import { classifyHealthUnitKind, classifyHealthUnitType } from "../../../common/utils/health-unit-classification";
 import type {
   HealthSummaryResult,
   IdentityCandidate,
@@ -103,15 +103,19 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       ciap2: null,
       prescription: null,
       healthUnitId: row.fkunidadesaude,
-      // TODO(db-mapping): `sotech.cdg_unidadesaude` está confirmada como
-      // existente (usada em cdg_paciente/cdg_contato), mas eu não tenho as
-      // colunas de nome/PK dela ainda — sem isso não dá pra resolver
-      // fkunidadesaude num nome pra mostrar no card.
-      healthUnitName: null,
+      // Nome via `cdg_unidadesaude` (pkunidadesaude/unidadesaude, as mesmas
+      // colunas de findHealthUnits).
+      healthUnitName: row.unidadesaude,
+      healthUnitKind: classifyHealthUnitKind(row.unidadesaude),
       typeLabel: row.tipoatendimento,
       category: classifyAttendanceCategory(row.tipoatendimento),
       type: classifyAttendanceType(row.tipoatendimento),
+      // O Sistema IS tem um profissional por atendimento e não tem CBO
+      // mapeado — vai a especialidade no lugar.
+      professionals: [{ startedAt: row.dataentrada, name: row.interveniente, cbo: row.especialidade }],
       sourceSystem: "sistema-is" as const,
+      sources: ["sistema-is" as const],
+      documents: [],
     }));
   }
 
@@ -120,6 +124,7 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       pkatendimento: string;
       dataentrada: string;
       fkunidadesaude: string | null;
+      unidadesaude: string | null;
       interveniente: string | null;
       especialidade: string | null;
       tipoatendimento: string | null;
@@ -127,8 +132,9 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
   > {
     return this.pool.query(
       `SELECT a.pkatendimento::text AS pkatendimento, a.dataentrada, a.fkunidadesaude::text AS fkunidadesaude,
-              prof.interveniente, esp.especialidade, ta.tipoatendimento
+              us.unidadesaude, prof.interveniente, esp.especialidade, ta.tipoatendimento
        FROM sotech.ate_atendimento a
+       LEFT JOIN sotech.cdg_unidadesaude us ON us.pkunidadesaude = a.fkunidadesaude
        LEFT JOIN sotech.tbn_especialidade esp ON esp.pkespecialidade = a.fkespecialidade
        LEFT JOIN sotech.cdg_interveniente prof ON prof.pkinterveniente = a.fkprofissionalatendimento
        LEFT JOIN sotech.tbl_tipoatendimento ta ON ta.pktipoatendimento = a.fktipoatendimento
@@ -345,6 +351,28 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Falha ao cruzar CNS (coluna não confirmada) com o Sistema IS: ${message}`);
       return null;
+    }
+  }
+
+  /**
+   * CNES de cada unidade (id -> CNES), para reconhecer o mesmo atendimento
+   * nas duas bases. O CNES fica em `cdx_unidadesaude.cnes` (conferido no
+   * information_schema), ligada por `fkunidadesaude` como em findHealthUnits.
+   * Isolada mesmo assim: se falhar, a comparação cai para o nome.
+   */
+  async getHealthUnitCnesMap(): Promise<Map<string, string>> {
+    try {
+      const rows = await this.pool.query<{ id: string; cnes: string | null }>(
+        `SELECT DISTINCT ON (x.fkunidadesaude) x.fkunidadesaude::text AS id, x.cnes::text AS cnes
+         FROM sotech.cdx_unidadesaude x
+         WHERE x.cnes IS NOT NULL
+         ORDER BY x.fkunidadesaude`,
+      );
+      return new Map(rows.filter((r) => r.cnes).map((r) => [r.id, r.cnes!.replace(/\D/g, "")]));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Falha ao buscar CNES das unidades (cdx_unidadesaude.cnes) no Sistema IS: ${message}`);
+      return new Map();
     }
   }
 
