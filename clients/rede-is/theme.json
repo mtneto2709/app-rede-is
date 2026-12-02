@@ -49,6 +49,10 @@
     ],
     "requireFirstAccessQuestionnaire": true
   },
+  "legal": {
+    "termsUrl": "https://redeis.app.br/docs/termos-e-politica-rede-is.html",
+    "termsVersion": "2026-12"
+  },
   "contactSupport": {
     "phone": "61 2107-9550",
     "whatsapp": "5511999360010",
