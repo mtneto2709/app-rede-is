@@ -1,5 +1,6 @@
 import { getCurrentTenantTheme } from "@/lib/theme";
 import { LoginForm } from "@/components/login-form";
+import { TermsNotice } from "@/components/terms";
 
 export default async function LoginPage() {
   const theme = await getCurrentTenantTheme();
@@ -14,6 +15,7 @@ export default async function LoginPage() {
           <p className="text-sm text-text-secondary">Acesse seus atendimentos, agendamentos e documentos de saúde.</p>
         </div>
         <LoginForm socialProviders={theme.auth.socialProviders} otpChannels={theme.auth.otpChannels} />
+        <TermsNotice legal={theme.legal} />
       </div>
     </main>
   );

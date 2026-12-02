@@ -13,9 +13,10 @@ import { EmailProvider } from "./otp/email.provider";
 import { QuestionnaireService } from "./first-access/questionnaire.service";
 import { SistemaIsModule } from "../integrations/sistema-is/sistema-is.module";
 import { EsusPecModule } from "../integrations/esus-pec/esus-pec.module";
+import { TenantsModule } from "../tenants/tenants.module";
 
 @Module({
-  imports: [PassportModule, JwtModule.register({}), SistemaIsModule, EsusPecModule],
+  imports: [PassportModule, JwtModule.register({}), SistemaIsModule, EsusPecModule, TenantsModule],
   controllers: [AuthController],
   providers: [
     AuthService,

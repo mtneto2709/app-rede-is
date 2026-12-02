@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rede IS - Termos de Uso e Política de Privacidade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // CONFIGURAÇÃO CENTRALIZADA DE DADOS - ALTERE APENAS AQUI PARA REAPROVEITAR EM OUTROS SITES/EMPRESAS.
+        // A "versao" precisa ser a mesma informada ao aplicativo (theme.json do cliente, legal.termsVersion):
+        // quando ela muda, o app pede um novo aceite.
+        const CONFIG = {
+            empresa: "Sotech Soluções e Tecnologia Ltda.",
+            produto: "Sistema IS - Inteligência em saúde",
+            aplicativo: "Rede IS",
+            contatoEncarregado: "contato@sotechsaude.com.br",
+            suporteEmail: "contato@sotechsaude.com.br",
+            versao: "2026-12",
+            atualizacao: "1º de dezembro de 2026"
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.title = `${CONFIG.aplicativo} - Termos de Uso e Política de Privacidade`;
+            const fill = (cls, value) => document.querySelectorAll(cls).forEach(el => el.textContent = value);
+            fill(".dinamico-empresa", CONFIG.empresa);
+            fill(".dinamico-produto", CONFIG.produto);
+            fill(".dinamico-app", CONFIG.aplicativo);
+            fill(".dinamico-versao", CONFIG.versao);
+            fill(".dinamico-atualizacao", CONFIG.atualizacao);
+            document.querySelectorAll(".dinamico-dpo").forEach(el => {
+                el.textContent = CONFIG.contatoEncarregado;
+                el.href = `mailto:${CONFIG.contatoEncarregado}`;
+            });
+            document.querySelectorAll(".dinamico-suporte").forEach(el => {
+                el.textContent = CONFIG.suporteEmail;
+                el.href = `mailto:${CONFIG.suporteEmail}`;
+            });
+        });
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-700 pb-16">
+
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
+
+        <!-- Cabeçalho Institucional -->
+        <div class="text-center mb-12 bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+            <img src="Slide1.PNG" alt="Logo do Produto" class="mx-auto max-w-full h-auto max-h-32 mb-6" onerror="this.style.display='none';">
+            <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Termos de Uso e Política de Privacidade</h1>
+            <p class="text-sm text-slate-500 mt-2">Aplicativo <strong class="dinamico-app">Rede IS</strong> e portal web do <span class="dinamico-produto">Sistema IS - Inteligência em saúde</span></p>
+            <p class="text-xs text-slate-400 mt-1">Versão <span class="dinamico-versao">2026-12</span> · Última atualização: <span class="dinamico-atualizacao">1º de dezembro de 2026</span></p>
+        </div>
+
+        <div class="bg-white p-6 sm:p-10 rounded-2xl shadow-sm border border-slate-200 text-justify space-y-8 leading-relaxed text-sm sm:text-base">
+
+            <section class="bg-slate-50 p-6 rounded-xl border border-slate-200">
+                <h2 class="text-lg font-bold text-slate-900 mb-2 text-center">Aviso e Consentimento no Primeiro Acesso</h2>
+                <p class="text-sm text-slate-600">
+                    Este documento reúne os <strong>Termos de Uso</strong> e a <strong>Política de Privacidade</strong> do aplicativo
+                    <strong class="dinamico-app">Rede IS</strong> e do portal web correspondente, que fazem parte do
+                    <strong class="dinamico-produto">Sistema IS - Inteligência em saúde</strong>. No primeiro acesso, o aplicativo e o portal
+                    pedem que você leia este documento e marque que concorda com ele. O aceite fica registrado com data, hora e a versão do
+                    documento. Quando esta versão mudar, um novo aceite será solicitado.
+                </p>
+            </section>
+
+            <hr class="border-slate-200">
+
+            <!-- PARTE I: TERMOS DE USO -->
+            <div>
+                <h3 class="text-2xl font-bold mb-4 text-center text-indigo-700">PARTE I - TERMOS DE USO</h3>
+
+                <div class="space-y-6">
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">1. Objeto</h4>
+                        <p>
+                            Estes Termos regulam o uso do aplicativo <strong class="dinamico-app">Rede IS</strong> e do portal web associado
+                            (em conjunto, o "Aplicativo"), por meio dos quais o cidadão consulta informações da sua própria saúde registradas pela
+                            rede municipal de saúde: atendimentos, agendamentos, documentos (receitas, atestados, encaminhamentos e exames),
+                            vacinação, cartões de saúde, unidades de saúde e situação de filas de atendimento. O Aplicativo faz parte do
+                            <strong class="dinamico-produto">Sistema IS - Inteligência em saúde</strong>, desenvolvido e mantido pela
+                            <strong class="dinamico-empresa">Sotech Soluções e Tecnologia Ltda.</strong>, e é disponibilizado ao cidadão pelo
+                            município ou ente público contratante.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">2. Quem pode usar e como é feito o acesso</h4>
+                        <p class="mb-2">
+                            O Aplicativo é destinado a pessoas com cadastro nas bases de saúde do município. O acesso é feito com um código de
+                            uso único enviado ao telefone celular (por SMS ou WhatsApp) ou ao e-mail informado. No primeiro acesso, a identidade
+                            é confirmada por um questionário com perguntas sobre os dados do próprio cadastro; só depois disso as informações de
+                            saúde são exibidas.
+                        </p>
+                        <p>
+                            Menores de 18 anos devem usar o Aplicativo com o acompanhamento de pais ou responsáveis legais.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">3. Natureza das informações exibidas</h4>
+                        <p>
+                            As informações mostradas no Aplicativo são reproduções dos registros feitos pelos profissionais e unidades de saúde
+                            nos sistemas do município (e-SUS PEC e Sistema IS). Elas <strong>não substituem</strong> os documentos originais
+                            entregues e assinados pelos profissionais, nem a orientação de um profissional de saúde. Em caso de divergência ou
+                            dúvida, procure a sua unidade de saúde. O Aplicativo não deve ser usado em situações de urgência ou emergência:
+                            nesses casos, procure o serviço de saúde mais próximo ou ligue 192 (SAMU).
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">4. Propriedade intelectual</h4>
+                        <p>
+                            O Aplicativo, incluindo sua arquitetura, códigos-fonte, algoritmos, estrutura de dados, interfaces, marcas e
+                            documentação, é propriedade da <strong class="dinamico-empresa">Sotech Soluções e Tecnologia Ltda.</strong> O uso é
+                            licenciado, não vendido. É proibido realizar engenharia reversa, descompilação, cópia, modificação, criação de obras
+                            derivadas ou sublicenciamento sem autorização expressa, nos termos das Leis nº 9.609/98 (Lei do Software) e
+                            nº 9.610/98 (Lei de Direitos Autorais).
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">5. Responsabilidades do usuário e uso indevido</h4>
+                        <p class="mb-2">
+                            O acesso é pessoal e intransferível. O usuário é responsável por manter o controle do seu telefone, e-mail e aparelho,
+                            e por não compartilhar os códigos de acesso recebidos. Constitui uso indevido, passível de bloqueio do acesso e de
+                            responsabilização civil e criminal:
+                        </p>
+                        <ul class="list-disc pl-6 space-y-1">
+                            <li>acessar ou tentar acessar dados de outra pessoa, ou responder ao questionário de identidade em nome de terceiros;</li>
+                            <li>ceder ou facilitar o acesso à própria conta a terceiros;</li>
+                            <li>usar robôs, raspagem de dados (scraping) ou qualquer técnica para extrair dados ou sobrecarregar os servidores.</li>
+                        </ul>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">6. Limitação de responsabilidade</h4>
+                        <p class="mb-2">
+                            A <strong class="dinamico-empresa">Sotech Soluções e Tecnologia Ltda.</strong> fornece a tecnologia do Aplicativo. O
+                            conteúdo dos registros de saúde é produzido e mantido pelo município e por seus profissionais, que respondem pela sua
+                            exatidão.
+                        </p>
+                        <p>
+                            Na extensão permitida pela lei, a Sotech não responde por danos decorrentes de: (a) compartilhamento, por iniciativa do
+                            próprio usuário, de informações, capturas de tela ou documentos obtidos no Aplicativo; (b) acesso de terceiros
+                            facilitado pelo usuário, como a cessão de códigos, aparelho desbloqueado ou conta de e-mail ou WhatsApp sem proteção;
+                            (c) programas maliciosos instalados no aparelho do usuário; (d) indisponibilidade dos sistemas do município ou dos
+                            serviços de envio de mensagens. Esta cláusula não afasta direitos garantidos ao titular de dados pela LGPD.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">7. Disponibilidade e alterações</h4>
+                        <p>
+                            O Aplicativo pode ficar temporariamente indisponível para manutenção ou por falhas em serviços de terceiros. Estes
+                            Termos podem ser atualizados; a versão e a data de atualização aparecem no início deste documento, e uma nova versão
+                            exigirá novo aceite no Aplicativo.
+                        </p>
+                    </section>
+                </div>
+            </div>
+
+            <hr class="border-slate-200">
+
+            <!-- PARTE II: POLÍTICA DE PRIVACIDADE -->
+            <div>
+                <h3 class="text-2xl font-bold mb-4 text-center text-indigo-700">PARTE II - POLÍTICA DE PRIVACIDADE</h3>
+
+                <div class="space-y-6">
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">8. Quem trata os seus dados</h4>
+                        <p>
+                            Esta Política segue a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 - LGPD). Os dados de saúde exibidos no
+                            Aplicativo pertencem aos registros do município (ente público contratante), que é o controlador desses dados. A
+                            <strong class="dinamico-empresa">Sotech Soluções e Tecnologia Ltda.</strong> opera o Aplicativo em nome do município e
+                            controla os dados da conta de acesso descritos abaixo. Encarregado pelo tratamento de dados (DPO):
+                            <a class="dinamico-dpo text-indigo-700 underline" href="mailto:contato@sotechsaude.com.br">contato@sotechsaude.com.br</a>.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">9. Dados que tratamos</h4>
+                        <ul class="list-disc pl-6 space-y-2">
+                            <li><strong>Dados de acesso:</strong> número de telefone celular ou e-mail informado no login, usado para enviar o
+                                código de acesso e identificar a sua conta.</li>
+                            <li><strong>Dados de identificação do cadastro de saúde:</strong> nome, CPF, Cartão Nacional de Saúde (CNS), data de
+                                nascimento, filiação, endereço e contatos, lidos do cadastro do município para confirmar a sua identidade no
+                                primeiro acesso e para exibir os seus dados (por exemplo, nos cartões de saúde).</li>
+                            <li><strong>Dados de saúde (dados sensíveis):</strong> atendimentos, agendamentos, profissionais e unidades,
+                                diagnósticos (CID/CIAP), receitas, atestados, encaminhamentos, exames, vacinas, condições de saúde, alergias,
+                                medicamentos e medições, consultados nos sistemas do município (e-SUS PEC e Sistema IS) somente para exibição a
+                                você. O Aplicativo apenas lê esses dados; não os altera.</li>
+                            <li><strong>Registros de segurança:</strong> data e hora de acesso, endereço IP, tentativas de login e de validação de
+                                identidade, aceite destes Termos e consultas realizadas, mantidos para auditoria e prevenção de fraudes.</li>
+                            <li><strong>Dados guardados no aparelho:</strong> uma chave de sessão, mantida no armazenamento seguro do sistema do
+                                celular, para que você não precise entrar a cada uso.</li>
+                        </ul>
+                        <p class="mt-3">
+                            O Aplicativo <strong>não</strong> coleta localização, contatos, fotos, arquivos do aparelho nem o identificador de
+                            publicidade, <strong>não</strong> exibe anúncios e <strong>não</strong> usa ferramentas de publicidade ou de
+                            rastreamento de terceiros.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">10. Para que usamos os dados e bases legais</h4>
+                        <ul class="list-disc pl-6 space-y-1">
+                            <li>permitir o seu acesso com segurança e confirmar a sua identidade;</li>
+                            <li>exibir as suas próprias informações de saúde e os serviços da rede municipal;</li>
+                            <li>registrar e auditar os acessos, prevenir fraudes e cumprir obrigações legais.</li>
+                        </ul>
+                        <p class="mt-2">
+                            Os tratamentos se baseiam na execução de políticas públicas e na tutela da saúde (arts. 7º, III e VIII, e 11, II,
+                            "b" e "f", da LGPD), no cumprimento de obrigações legais e regulatórias e no exercício regular de direitos.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">11. Com quem os dados são compartilhados</h4>
+                        <ul class="list-disc pl-6 space-y-1">
+                            <li><strong>Município / Secretaria de Saúde</strong> contratante, controlador dos registros de saúde.</li>
+                            <li><strong>Serviços de envio do código de acesso:</strong> WhatsApp (Meta Platforms), provedor de SMS ou serviço de
+                                e-mail, que recebem apenas o seu telefone ou e-mail e o código, somente para entregar a mensagem.</li>
+                            <li><strong>Provedores de infraestrutura</strong> (servidores e hospedagem), sob obrigação de confidencialidade.</li>
+                            <li><strong>Autoridades públicas</strong>, quando houver obrigação legal ou ordem judicial.</li>
+                        </ul>
+                        <p class="mt-2">Os dados não são vendidos nem usados para publicidade.</p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">12. Por quanto tempo os dados são guardados</h4>
+                        <ul class="list-disc pl-6 space-y-1">
+                            <li>O código de acesso vale por poucos minutos e não pode ser reutilizado.</li>
+                            <li>Os dados da conta (telefone ou e-mail) ficam guardados enquanto a conta existir.</li>
+                            <li>Os registros de segurança e de aceite são mantidos pelo prazo exigido em lei, de no mínimo 6 meses (Marco Civil
+                                da Internet, Lei nº 12.965/2014), ou por mais tempo quando necessário para auditoria ou defesa em processos.</li>
+                            <li>Os registros de saúde (prontuário) pertencem ao município e seguem os prazos legais de guarda; eles não ficam
+                                armazenados no Aplicativo nem são apagados com a exclusão da conta.</li>
+                        </ul>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">13. Como excluir a sua conta</h4>
+                        <p class="mb-2">
+                            Você pode excluir a sua conta a qualquer momento no próprio Aplicativo, na tela <strong>Perfil</strong>, opção
+                            <strong>"Excluir conta"</strong>, ou pedir a exclusão pelo e-mail
+                            <a class="dinamico-dpo text-indigo-700 underline" href="mailto:contato@sotechsaude.com.br">contato@sotechsaude.com.br</a>.
+                        </p>
+                        <p>
+                            Com a exclusão, as sessões são encerradas em todos os aparelhos, o telefone e o e-mail da conta são apagados e o
+                            acesso é bloqueado. Permanecem apenas os registros de segurança, pelo prazo legal do item 12, e os registros de saúde,
+                            que são do município. Para usar o Aplicativo de novo, será preciso refazer o primeiro acesso.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">14. Segurança</h4>
+                        <p>
+                            Toda a comunicação é criptografada (HTTPS/TLS). O acesso às bases de saúde é feito somente para leitura, a sessão no
+                            celular fica no armazenamento seguro do sistema e todas as consultas aos seus dados ficam registradas para auditoria.
+                            O backup automático do aplicativo na nuvem do celular é desativado.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">15. Seus direitos</h4>
+                        <p class="mb-2">
+                            Conforme o art. 18 da LGPD, você pode pedir: confirmação de que os seus dados são tratados; acesso aos dados;
+                            correção de dados incompletos, inexatos ou desatualizados; anonimização, bloqueio ou eliminação de dados
+                            desnecessários ou excessivos; portabilidade; informação sobre com quem os dados são compartilhados; e eliminação dos
+                            dados da conta (item 13).
+                        </p>
+                        <p>
+                            Pedidos sobre os dados da conta de acesso podem ser feitos diretamente pelo e-mail
+                            <a class="dinamico-dpo text-indigo-700 underline" href="mailto:contato@sotechsaude.com.br">contato@sotechsaude.com.br</a>.
+                            Pedidos de correção dos registros de saúde devem ser feitos à sua unidade de saúde ou à Secretaria de Saúde do
+                            município, que é responsável por eles; a Sotech auxilia o município no atendimento. Você também pode apresentar
+                            reclamação à Autoridade Nacional de Proteção de Dados (ANPD).
+                        </p>
+                    </section>
+
+                    <section>
+                        <h4 class="text-lg font-bold text-slate-900 mb-2 border-l-4 border-indigo-600 pl-3">16. Contato</h4>
+                        <p>
+                            Dúvidas sobre estes Termos ou sobre os seus dados:
+                            <a class="dinamico-suporte text-indigo-700 underline" href="mailto:contato@sotechsaude.com.br">contato@sotechsaude.com.br</a>.
+                        </p>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <p class="text-center text-xs text-slate-400 mt-8">
+            © 2026 <span class="dinamico-empresa">Sotech Soluções e Tecnologia Ltda.</span> · Versão <span class="dinamico-versao">2026-12</span>
+        </p>
+    </div>
+</body>
+</html>

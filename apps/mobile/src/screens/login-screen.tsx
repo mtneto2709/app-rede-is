@@ -18,6 +18,7 @@ import { authApi } from "@/lib/api-client";
 import type { RootStackParamList } from "@/navigation/root-navigator";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logoImage } from "@/generated/tenant-assets";
+import { TermsNotice } from "@/components/terms";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Login">;
 type Channel = "sms" | "whatsapp" | "email";
@@ -132,6 +133,7 @@ export function LoginScreen({ navigation }: Props) {
             <Pressable style={styles.button} onPress={handleRequestCode} disabled={isSubmitting}>
               {isSubmitting ? <ActivityIndicator color={theme.colors.primaryForeground} /> : <Text style={styles.buttonText}>Enviar código</Text>}
             </Pressable>
+            <TermsNotice />
           </>
         ) : (
           <>

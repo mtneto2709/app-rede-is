@@ -91,12 +91,13 @@ export const authApi = {
     firstAccessToken: string,
     attemptId: string,
     answers: { questionId: string; optionId: string }[],
+    acceptedTermsVersion?: string,
   ) =>
     request<LoginResult>("/auth/first-access/questionnaire", {
       method: "POST",
       tenantSlug,
       firstAccessToken,
-      body: { attemptId, answers },
+      body: { attemptId, answers, acceptedTermsVersion },
     }).then(persistIfAuthenticated),
 
   refresh: async (tenantSlug: string): Promise<LoginResult | null> => {

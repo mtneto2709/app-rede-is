@@ -56,7 +56,7 @@ export class AuthController {
     @Headers("x-first-access-token") token: string,
     @Body() dto: SubmitQuestionnaireDto,
   ) {
-    return this.auth.submitQuestionnaire(token, dto, req.ip);
+    return this.auth.submitQuestionnaire(token, dto, req.tenantSlug, req.ip);
   }
 
   @Post("refresh")

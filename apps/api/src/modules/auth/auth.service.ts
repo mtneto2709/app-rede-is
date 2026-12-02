@@ -1,7 +1,8 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { LoginResult } from "@rede-is/shared-types";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuditService } from "../../common/audit/audit.service";
+import { TenantsService } from "../tenants/tenants.service";
 import { OtpService } from "./otp/otp.service";
 import { SocialLoginService } from "./social-login.service";
 import { TokenService } from "./token.service";
@@ -21,6 +22,7 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly questionnaire: QuestionnaireService,
     private readonly audit: AuditService,
+    private readonly tenants: TenantsService,
   ) {}
 
   private async findOrCreateUserByContact(tenantId: string, contact: string, isEmail: boolean) {
@@ -113,8 +115,33 @@ export class AuthService {
     return this.questionnaire.selectCandidate(payload.sub, dto.sourceSystem, dto.sourcePatientId, payload.channel);
   }
 
-  async submitQuestionnaire(firstAccessToken: string, dto: SubmitQuestionnaireDto, ip?: string): Promise<LoginResult> {
+  async submitQuestionnaire(
+    firstAccessToken: string,
+    dto: SubmitQuestionnaireDto,
+    tenantSlug: string,
+    ip?: string,
+  ): Promise<LoginResult> {
     const payload = this.tokens.verifyFirstAccessToken(firstAccessToken);
+
+    // Aceite dos Termos de Uso e Política de Privacidade (quando o cliente
+    // tem o documento configurado): conferido antes do questionário, para
+    // não consumir uma tentativa, e registrado na auditoria com versão,
+    // endereço do documento, data/hora e IP.
+    const legal = (await this.tenants.getTheme(tenantSlug)).legal;
+    if (legal) {
+      if (dto.acceptedTermsVersion !== legal.termsVersion) {
+        throw new BadRequestException("Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.");
+      }
+      await this.audit.record({
+        tenantId: payload.tenantId,
+        userId: payload.sub,
+        action: "auth.terms.accepted",
+        resource: `terms:${legal.termsVersion}`,
+        ipAddress: ip,
+        metadata: { termsUrl: legal.termsUrl, termsVersion: legal.termsVersion },
+      });
+    }
+
     const { passed } = await this.questionnaire.submit(payload.sub, payload.tenantId, dto.attemptId, dto.answers);
 
     if (!passed) {

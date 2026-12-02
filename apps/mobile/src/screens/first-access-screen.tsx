@@ -6,6 +6,7 @@ import { useTheme } from "@/theme/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { authApi } from "@/lib/api-client";
 import type { RootStackParamList } from "@/navigation/root-navigator";
+import { TermsAcceptance } from "@/components/terms";
 
 type Props = NativeStackScreenProps<RootStackParamList, "FirstAccess">;
 type Step = { kind: "loading" } | { kind: "candidates"; candidates: IdentityCandidate[] } | { kind: "questions" };
@@ -21,6 +22,9 @@ export function FirstAccessScreen({ route }: Props) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Aceite dos Termos de Uso e Política de Privacidade (só quando o cliente os configurou em theme.legal).
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const needsTerms = !!theme.legal;
 
   useEffect(() => {
     authApi
@@ -54,6 +58,10 @@ export function FirstAccessScreen({ route }: Props) {
 
   async function handleSubmit() {
     if (!attemptId) return;
+    if (needsTerms && !termsAccepted) {
+      setError("Para continuar, leia e aceite os Termos de Uso e a Política de Privacidade.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -62,6 +70,7 @@ export function FirstAccessScreen({ route }: Props) {
         firstAccessToken,
         attemptId,
         Object.entries(answers).map(([questionId, optionId]) => ({ questionId, optionId })),
+        termsAccepted ? theme.legal?.termsVersion : undefined,
       );
       if (result.status === "authenticated" && result.accessToken) {
         setAccessToken(result.accessToken);
@@ -129,9 +138,16 @@ export function FirstAccessScreen({ route }: Props) {
         </View>
       ))}
 
+      <TermsAcceptance accepted={termsAccepted} onChange={setTermsAccepted} />
+
       {error && <Text style={styles.error}>{error}</Text>}
 
-      <Pressable style={styles.button} onPress={handleSubmit} disabled={isSubmitting}>
+      <Pressable
+        style={[styles.button, needsTerms && !termsAccepted && { opacity: 0.5 }]}
+        onPress={handleSubmit}
+        disabled={isSubmitting}
+        accessibilityState={{ disabled: isSubmitting || (needsTerms && !termsAccepted) }}
+      >
         {isSubmitting ? <ActivityIndicator color={theme.colors.primaryForeground} /> : <Text style={styles.buttonText}>Confirmar</Text>}
       </Pressable>
     </ScrollView>

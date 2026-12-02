@@ -56,6 +56,20 @@ export const TenantTheme = z.object({
     requireFirstAccessQuestionnaire: z.boolean().default(true),
   }),
 
+  /**
+   * Termos de Uso e Política de Privacidade do cliente (documento publicado
+   * no site). Quando presente, o primeiro acesso exige o aceite da versão
+   * `termsVersion` (registrado no log de auditoria) e os apps mostram o link
+   * no login e no perfil. Trocar a versão faz o aceite ser pedido de novo no
+   * próximo primeiro acesso.
+   */
+  legal: z
+    .object({
+      termsUrl: z.string().url(),
+      termsVersion: z.string().min(1),
+    })
+    .optional(),
+
   contactSupport: z.object({
     phone: z.string().nullable(),
     whatsapp: z.string().nullable(),

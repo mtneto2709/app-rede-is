@@ -8,6 +8,7 @@ import { useMeQuery } from "@/lib/use-me-query";
 import { useTheme } from "@/theme/theme-provider";
 import { authApi } from "@/lib/api-client";
 import { ScreenHeader } from "@/components/screen-header";
+import { TermsLinkRow } from "@/components/terms";
 
 function initials(name: string): string {
   return name
@@ -105,6 +106,8 @@ export function ProfileScreen() {
             Esses dados vêm diretamente do Sistema IS / e-SUS PEC e não podem ser editados por aqui.
           </Text>
         </View>
+
+        <TermsLinkRow />
 
         <Pressable style={styles.outlineButton} onPress={logout}>
           <Text style={styles.outlineButtonText}>Sair</Text>
