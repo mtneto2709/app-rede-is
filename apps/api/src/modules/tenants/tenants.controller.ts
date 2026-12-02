@@ -20,6 +20,9 @@ export class TenantsController {
       typography: theme.typography,
       auth: theme.auth,
       contactSupport: theme.contactSupport,
+      // Link público dos Termos de Uso / Política de Privacidade e a versão
+      // exigida no primeiro acesso (também serve para conferir o deploy).
+      legal: theme.legal ?? null,
     };
   }
 

@@ -212,12 +212,23 @@ export class AuthService {
   }
 
   /** Exigência das lojas: exclusão de conta acessível dentro do app. */
+  /**
+   * Exclusão de conta (exigência das lojas): encerra as sessões, apaga
+   * telefone e e-mail, bloqueia a conta e remove o vínculo com o cadastro do
+   * paciente. Sem remover o vínculo, a pessoa nunca mais conseguia voltar:
+   * a conta nova, ao terminar o primeiro acesso, esbarrava em "cadastro já
+   * vinculado a outra conta" (o vínculo ficava preso à conta excluída). Os
+   * registros de auditoria permanecem (prazo legal, ver Política).
+   */
   async deleteAccount(userId: string, tenantId: string): Promise<void> {
     await this.tokens.revokeAllSessions(userId);
-    await this.prisma.platformUser.update({
-      where: { id: userId },
-      data: { status: "BLOCKED", email: null, phone: null },
-    });
+    await this.prisma.$transaction([
+      this.prisma.patientLink.deleteMany({ where: { userId } }),
+      this.prisma.platformUser.update({
+        where: { id: userId },
+        data: { status: "BLOCKED", email: null, phone: null },
+      }),
+    ]);
     await this.audit.record({ tenantId, userId, action: "auth.account.deleted" });
   }
 }
