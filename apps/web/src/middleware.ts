@@ -18,7 +18,10 @@ export function middleware(request: NextRequest) {
 
 function resolveSlug(host: string): string {
   if (host.includes("localhost") || host.startsWith("127.0.0.1")) {
-    return "demo";
+    // Só em desenvolvimento local: DEV_TENANT_SLUG abre outro cliente no
+    // localhost (ex.: "rede-is" para testar antes do deploy). Sem a
+    // variável, continua "demo". Em produção o cliente vem do subdomínio.
+    return process.env.DEV_TENANT_SLUG || "demo";
   }
   const [subdomain] = host.split(".");
   return subdomain || "demo";
