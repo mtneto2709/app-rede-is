@@ -103,18 +103,26 @@ function TopBar({ appName, displayName, logoUrl }: { appName: string; displayNam
 /**
  * Carrossel de banners do cliente (`theme.banners`), ordenado por `order`,
  * com troca automática (`theme.bannerIntervalSeconds`), setas e indicadores.
- * Ocupa a largura da página, mantendo a proporção da arte (25:12).
+ * O banner do centro ocupa 75% da largura da página, na proporção da arte
+ * (25:12); os vizinhos aparecem nas laterais, esmaecidos e um pouco menores,
+ * e deslizam para o centro na troca.
  */
 function BannerCarousel({ banners, intervalSeconds }: { banners: Banner[]; intervalSeconds: number }) {
   const sorted = useMemo(() => [...banners].sort((a, b) => a.order - b.order), [banners]);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
 
+  /** Distância entre o início de um banner e o do próximo (largura + espaço). */
+  const step = (el: HTMLDivElement) => {
+    const [first, second] = Array.from(el.children) as HTMLElement[];
+    return first && second ? second.offsetLeft - first.offsetLeft : el.clientWidth;
+  };
+
   const goTo = (i: number) => {
     const el = scrollerRef.current;
     if (!el || sorted.length === 0) return;
     const next = (i + sorted.length) % sorted.length;
-    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+    el.scrollTo({ left: next * step(el), behavior: "smooth" });
   };
 
   useEffect(() => {
@@ -122,7 +130,7 @@ function BannerCarousel({ banners, intervalSeconds }: { banners: Banner[]; inter
     const id = setInterval(() => {
       const el = scrollerRef.current;
       if (!el) return;
-      goTo(Math.round(el.scrollLeft / el.clientWidth) + 1);
+      goTo(Math.round(el.scrollLeft / step(el)) + 1);
     }, intervalSeconds * 1000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,33 +140,48 @@ function BannerCarousel({ banners, intervalSeconds }: { banners: Banner[]; inter
 
   return (
     <section className={`${PAGE_CONTAINER} pt-6`}>
-      <div className="relative group">
+      <div className="relative">
         <div
           ref={scrollerRef}
-          onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-          className="no-scrollbar flex overflow-x-auto snap-x snap-mandatory rounded-3xl shadow-sm"
+          onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / step(e.currentTarget)))}
+          // 12,5% de espaço de cada lado: sobra 75% da largura para o banner
+          // do centro (cada banner ocupa essa área inteira), e o primeiro e o
+          // último também ficam centralizados, com o vizinho na lateral.
+          className="no-scrollbar flex gap-4 overflow-x-auto snap-x snap-mandatory px-[12.5%] py-2"
         >
-          {sorted.map((banner, i) => (
-            <div key={i} className="snap-center shrink-0 w-full bg-surface">
-              {banner.imageUrl ? (
-                <div className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={banner.imageUrl} alt={banner.title} className="w-full aspect-[25/12] object-cover" />
-                  {(banner.title || banner.description) && (
-                    <div className="absolute inset-x-0 bottom-0 p-6">
-                      <p className="font-semibold text-lg text-white">{banner.title}</p>
-                      <p className="text-sm text-white/85 mt-1">{banner.description}</p>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="p-8">
-                  <p className="font-semibold text-lg">{banner.title}</p>
-                  <p className="text-sm text-text-secondary mt-1">{banner.description}</p>
-                </div>
-              )}
-            </div>
-          ))}
+          {sorted.map((banner, i) => {
+            const active = i === index;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => !active && goTo(i)}
+                aria-label={active ? banner.title || `Banner ${i + 1}` : `Mostrar o banner ${i + 1}`}
+                aria-current={active ? "true" : undefined}
+                className={`relative w-full shrink-0 snap-center overflow-hidden rounded-3xl bg-surface text-left shadow-sm transition-all duration-500 ease-out ${
+                  active ? "opacity-100 scale-100" : "opacity-40 scale-[0.92] cursor-pointer hover:opacity-60"
+                }`}
+              >
+                {banner.imageUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={banner.imageUrl} alt={banner.title} className="w-full aspect-[25/12] object-cover" />
+                    {(banner.title || banner.description) && (
+                      <div className="absolute inset-x-0 bottom-0 p-6">
+                        <p className="font-semibold text-lg text-white">{banner.title}</p>
+                        <p className="text-sm text-white/85 mt-1">{banner.description}</p>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="aspect-[25/12] p-8">
+                    <p className="font-semibold text-lg">{banner.title}</p>
+                    <p className="text-sm text-text-secondary mt-1">{banner.description}</p>
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {sorted.length > 1 && (
@@ -167,7 +190,7 @@ function BannerCarousel({ banners, intervalSeconds }: { banners: Banner[]; inter
               type="button"
               onClick={() => goTo(index - 1)}
               aria-label="Banner anterior"
-              className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 h-10 w-10 items-center justify-center rounded-full bg-white/80 text-text-primary shadow opacity-0 group-hover:opacity-100 transition-opacity"
+              className="hidden md:flex absolute left-[12.5%] top-1/2 -translate-x-1/2 -translate-y-1/2 h-11 w-11 items-center justify-center rounded-full bg-white text-text-primary shadow-md hover:scale-105 transition-transform"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -175,18 +198,18 @@ function BannerCarousel({ banners, intervalSeconds }: { banners: Banner[]; inter
               type="button"
               onClick={() => goTo(index + 1)}
               aria-label="Próximo banner"
-              className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 h-10 w-10 items-center justify-center rounded-full bg-white/80 text-text-primary shadow opacity-0 group-hover:opacity-100 transition-opacity"
+              className="hidden md:flex absolute right-[12.5%] top-1/2 translate-x-1/2 -translate-y-1/2 h-11 w-11 items-center justify-center rounded-full bg-white text-text-primary shadow-md hover:scale-105 transition-transform"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
-            <div className="absolute bottom-3 inset-x-0 flex justify-center gap-2">
+            <div className="mt-3 flex justify-center gap-2">
               {sorted.map((_, i) => (
                 <button
                   key={i}
                   type="button"
                   onClick={() => goTo(i)}
                   aria-label={`Ir para o banner ${i + 1}`}
-                  className={`h-2 rounded-full transition-all ${i === index ? "w-6 bg-white" : "w-2 bg-white/60"}`}
+                  className={`h-2 rounded-full transition-all ${i === index ? "w-6 bg-primary" : "w-2 bg-black/20 hover:bg-black/35"}`}
                 />
               ))}
             </div>
