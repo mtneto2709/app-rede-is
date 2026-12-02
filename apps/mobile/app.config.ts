@@ -142,6 +142,16 @@ function writeTenantAssetsModule(
     .map((url) => ({ url, file: url.slice(prefix.length) }))
     .filter(({ file }) => existsSync(join(clientsDir, slug, file)));
 
+  // O Android compila as imagens embutidas como recurso e recusa um arquivo
+  // cujo conteúdo não bate com a extensão (ex.: JPEG ou WebP salvo como
+  // ".png" — o navegador aceita, o AAPT não). Falha aqui, com o nome do
+  // arquivo, em vez de minutos depois no Gradle ("file failed to compile").
+  assertImageFormatsMatchExtension(join(clientsDir, slug), [
+    splashFile,
+    ...(hasLogo ? [logoPng] : []),
+    ...bundled.map(({ file }) => file),
+  ]);
+
   const content = [
     "// Arquivo gerado por app.config.ts — não editar nem versionar.",
     `// Cliente: ${slug}`,
@@ -159,4 +169,33 @@ function writeTenantAssetsModule(
   if (existsSync(outFile) && readFileSync(outFile, "utf-8") === content) return;
   mkdirSync(outDir, { recursive: true });
   writeFileSync(outFile, content);
+}
+
+/** Formato real da imagem pelos primeiros bytes (assinatura do arquivo). */
+function detectImageFormat(path: string): "png" | "jpg" | "webp" | "gif" | "unknown" {
+  const b = readFileSync(path).subarray(0, 12);
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return "webp";
+  if (b.toString("ascii", 0, 3) === "GIF") return "gif";
+  return "unknown";
+}
+
+function assertImageFormatsMatchExtension(dir: string, files: string[]) {
+  const wrong = files
+    .map((file) => {
+      const ext = file.split(".").pop()?.toLowerCase().replace("jpeg", "jpg");
+      const real = detectImageFormat(join(dir, file));
+      return ext && real !== "unknown" && real !== ext ? `${file} (é ${real.toUpperCase()}, não ${ext.toUpperCase()})` : null;
+    })
+    .filter((x): x is string => x !== null);
+  if (wrong.length === 0) return;
+  const message =
+    `Imagens do cliente com formato diferente da extensão em ${dir}: ${wrong.join("; ")}. ` +
+    "Converta para o formato da extensão (o Android não compila o recurso).";
+  // No build do EAS interrompe logo (o Gradle falharia minutos depois). No
+  // uso local (expo start) só avisa, para não derrubar um servidor de
+  // desenvolvimento que esteja no ar com imagens desse tipo.
+  if (process.env.EAS_BUILD === "true") throw new Error(message);
+  console.warn(`[aviso] ${message}`);
 }
