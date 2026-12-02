@@ -38,10 +38,7 @@
     ]
   },
   "auth": {
-    "socialProviders": [
-      "google",
-      "apple"
-    ],
+    "socialProviders": [],
     "otpChannels": [
       "whatsapp",
       "sms",
