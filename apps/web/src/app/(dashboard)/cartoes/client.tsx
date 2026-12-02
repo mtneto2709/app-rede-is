@@ -108,7 +108,7 @@ export function CardsPageClient({ cards }: { cards: TenantTheme["cards"] }) {
   return (
     <div>
       <PageHeader title="Meus Cartões" />
-      <div className="px-6 space-y-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
         {cards.length === 0 && <p className="text-sm text-text-secondary">Nenhum cartão disponível.</p>}
         {cards.map((card) => (
           <Card

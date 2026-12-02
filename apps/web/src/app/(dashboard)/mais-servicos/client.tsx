@@ -65,7 +65,7 @@ export function MoreServicesPageClient({ customLinks }: { customLinks: TenantThe
   return (
     <div>
       <PageHeader title="Mais Serviços" />
-      <div className="px-6 space-y-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
         <LinkRow icon={Phone} title="Contato" subtitle="Fale com a central de atendimento" href="/contato" />
         <LinkRow icon={Share2} title="Redes Sociais" subtitle="Siga nossos canais oficiais" href="/social" />
 

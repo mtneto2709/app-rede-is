@@ -1,205 +1,168 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  Calendar,
-  Video,
-  UserCheck,
-  BriefcaseMedical,
-  CreditCard,
-  MapPin,
-  Heart,
-  MoreHorizontal,
-  Bell,
-  FileText,
-  Phone,
-  Share2,
-  Settings,
-} from "lucide-react";
-import type { DashboardStats, PatientProfileSummary } from "@rede-is/shared-types";
+import { UserCheck, Calendar, Bell, FileText, ArrowRight, type LucideIcon } from "lucide-react";
+import type { Alert, Appointment, Attendance, DashboardStats, Document, PatientProfileSummary } from "@rede-is/shared-types";
 import type { TenantTheme } from "@rede-is/theme-tokens";
 import { useMeQuery } from "@/lib/use-me-query";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TONE_BG, TONE_TEXT, toneAt, type Tone } from "@/lib/tone";
+import { DocumentViewer } from "@/components/document-viewer";
+import { AlertCard, AppointmentCard, AttendanceCard, DocumentCard } from "@/components/cards";
+import { TONE_BG, TONE_TEXT, type Tone } from "@/lib/tone";
+
+/** Quantos itens cada indicador mostra na prévia da página inicial. */
+const PREVIEW_SIZE = 5;
 
 function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] ?? "";
 }
 
-type Banner = TenantTheme["banners"][number];
+/** Próximos agendamentos primeiro (do mais próximo ao mais distante), depois os passados (do mais recente). */
+function sortAppointmentsForPreview(items: Appointment[]): Appointment[] {
+  const now = Date.now();
+  const time = (a: Appointment) => new Date(a.scheduledAt).getTime();
+  const upcoming = items.filter((a) => time(a) > now).sort((a, b) => time(a) - time(b));
+  const past = items.filter((a) => time(a) <= now).sort((a, b) => time(b) - time(a));
+  return [...upcoming, ...past];
+}
 
-type Feature = keyof TenantTheme["features"];
-
-/** Carrossel de banners do tenant (`theme.banners`) — ordenado por `order`, com troca automática (`theme.bannerIntervalSeconds`), swipe manual, e imagem (`imageUrl`) quando informada. */
-function BannerCarousel({ banners, intervalSeconds }: { banners: Banner[]; intervalSeconds: number }) {
-  const sorted = useMemo(() => [...banners].sort((a, b) => a.order - b.order), [banners]);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (sorted.length <= 1) return;
-    const id = setInterval(() => {
-      const el = scrollerRef.current;
-      if (!el) return;
-      const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % sorted.length;
-      el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
-    }, intervalSeconds * 1000);
-    return () => clearInterval(id);
-  }, [sorted.length, intervalSeconds]);
-
-  if (sorted.length === 0) return null;
-
+/**
+ * Indicador da página inicial: título, total e a prévia dos primeiros itens
+ * da página correspondente (os mesmos cards da página), com "Ver tudo".
+ */
+function KpiPanel<T>({
+  label,
+  icon: Icon,
+  tone,
+  href,
+  count,
+  countLoading,
+  items,
+  itemsLoading,
+  emptyLabel,
+  renderItem,
+}: {
+  label: string;
+  icon: LucideIcon;
+  tone: Tone;
+  href: string;
+  count: number | undefined;
+  countLoading: boolean;
+  items: T[] | null;
+  itemsLoading: boolean;
+  emptyLabel: string;
+  renderItem: (item: T) => ReactNode;
+}) {
+  const preview = (items ?? []).slice(0, PREVIEW_SIZE);
   return (
-    <section className="px-6 -mt-5 mb-6">
-      <div ref={scrollerRef} className="no-scrollbar flex overflow-x-auto snap-x snap-mandatory gap-3">
-        {sorted.map((banner, i) => (
-          <div key={i} className="snap-center shrink-0 w-full rounded-2xl bg-surface shadow-lg overflow-hidden">
-            {banner.imageUrl ? (
-              <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={banner.imageUrl} alt={banner.title} className="w-full aspect-[25/12] object-cover" />
-                <div className="absolute inset-x-0 bottom-0 p-4">
-                  <p className="font-semibold text-sm text-white">{banner.title}</p>
-                  <p className="text-xs text-white/85 mt-1">{banner.description}</p>
-                </div>
-              </div>
-            ) : (
-              <div className="p-4">
-                <p className="font-semibold text-sm">{banner.title}</p>
-                <p className="text-xs text-text-secondary mt-1">{banner.description}</p>
-              </div>
-            )}
-          </div>
-        ))}
+    <section className="flex flex-col rounded-3xl bg-surface shadow-sm">
+      <Link href={href} className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-black/5">
+        <div className="flex items-center gap-3">
+          <span className={`h-10 w-10 rounded-full flex items-center justify-center ${TONE_BG[tone]}`}>
+            <Icon className={`h-5 w-5 ${TONE_TEXT[tone]}`} />
+          </span>
+          <h2 className="text-base font-semibold text-text-primary">{label}</h2>
+        </div>
+        {countLoading ? (
+          <Skeleton className="h-9 w-12" />
+        ) : (
+          <span className={`text-3xl font-black leading-none ${TONE_TEXT[tone]}`}>{count ?? 0}</span>
+        )}
+      </Link>
+
+      <div className="flex-1 space-y-3 bg-app/60 p-4">
+        {itemsLoading && [...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
+        {!itemsLoading && preview.length === 0 && <p className="py-6 text-center text-sm text-text-secondary">{emptyLabel}</p>}
+        {preview.map(renderItem)}
+      </div>
+
+      <div className="px-5 py-4 border-t border-black/5">
+        <Link
+          href={href}
+          className={`flex w-full items-center justify-center gap-2 rounded-full border py-2.5 text-sm font-semibold transition-colors border-current ${TONE_TEXT[tone]} hover:bg-black/5`}
+        >
+          Ver tudo
+          {items && items.length > PREVIEW_SIZE && <span className="font-normal">({items.length})</span>}
+          <ArrowRight className="h-4 w-4" />
+        </Link>
       </div>
     </section>
   );
 }
 
-const QUICK_ACCESS = [
-  { key: "attendancesCount", label: "Atendimentos", href: "/atendimentos", icon: UserCheck, tone: "primary", feature: "atendimentos" },
-  { key: "appointmentsCount", label: "Agendamentos", href: "/agendamentos", icon: Calendar, tone: "secondary", feature: "agendamentos" },
-  { key: "alertsCount", label: "Alertas", href: "/alertas", icon: Bell, tone: "warning", feature: null },
-  { key: "documentsCount", label: "Documentos", href: "/documentos", icon: FileText, tone: "success", feature: null },
-] as const satisfies {
-  key: keyof DashboardStats;
-  label: string;
-  href: string;
-  icon: typeof Calendar;
-  tone: Tone;
-  feature: Feature | null;
-}[];
-
-const SERVICES = [
-  { name: "Agendamentos", icon: Calendar, href: "/agendamentos", feature: "agendamentos" },
-  { name: "Teleconsulta", icon: Video, href: "/teleconsulta", feature: "teleconsulta" },
-  { name: "Atendimentos", icon: UserCheck, href: "/atendimentos", feature: "atendimentos" },
-  { name: "Vacinação", icon: BriefcaseMedical, href: "/vacinacao", feature: "vacinacao" },
-  { name: "Meus Cartões", icon: CreditCard, href: "/cartoes", feature: "cartoes" },
-  { name: "Unidades", icon: MapPin, href: "/unidades", feature: "unidades" },
-  { name: "Minha Saúde", icon: Heart, href: "/minha-saude", feature: "minhaSaude" },
-  { name: "Mais Serviços", icon: MoreHorizontal, href: "/mais-servicos", feature: "maisServicos" },
-] as const satisfies { name: string; icon: typeof Calendar; href: string; feature: Feature }[];
-
-export function DashboardHome({
-  appName,
-  iconUrl,
-  banners,
-  bannerIntervalSeconds,
-  features,
-}: {
-  appName: string;
-  iconUrl: string;
-  banners: Banner[];
-  bannerIntervalSeconds: number;
-  features: TenantTheme["features"];
-}) {
-  const { data: stats, isLoading } = useMeQuery<DashboardStats>("dashboard");
+export function DashboardHome({ features }: { features: TenantTheme["features"] }) {
+  const { data: stats, isLoading: statsLoading } = useMeQuery<DashboardStats>("dashboard");
   const { data: profile } = useMeQuery<PatientProfileSummary>("profile");
-
-  const quickAccess = QUICK_ACCESS.filter((item) => item.feature === null || features[item.feature]);
-  const services = SERVICES.filter((service) => features[service.feature]);
+  const attendances = useMeQuery<Attendance[]>("attendances");
+  const appointments = useMeQuery<Appointment[]>("appointments");
+  const alerts = useMeQuery<Alert[]>("alerts");
+  const documents = useMeQuery<Document[]>("documents");
+  const [openDoc, setOpenDoc] = useState<Document | null>(null);
 
   return (
     <div>
-      <header className="bg-gradient-to-br from-primary to-secondary text-primary-foreground px-6 pt-6 pb-9 rounded-b-[32px]">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={iconUrl}
-              alt={appName}
-              className="h-11 w-11 rounded-full bg-white object-contain p-1.5 ring-2 ring-white/30"
-            />
-            <div>
-              <p className="text-sm opacity-90">
-                Olá{profile?.name ? ` ${firstName(profile.name)}` : ""}, bem-vindo(a) ao
-              </p>
-              <h1 className="text-lg font-semibold">{appName}</h1>
-            </div>
-          </div>
-          <Link href="/perfil" className="p-2.5 rounded-full bg-white/15 hover:bg-white/25 transition-colors">
-            <Settings className="h-5 w-5" />
-          </Link>
-        </div>
-      </header>
+      <div className="mb-6">
+        <p className="text-sm text-text-secondary">Olá{profile?.name ? `, ${firstName(profile.name)}` : ""}!</p>
+        <h1 className="text-2xl font-semibold text-text-primary">Seu resumo de saúde</h1>
+      </div>
 
-      <BannerCarousel banners={banners} intervalSeconds={bannerIntervalSeconds} />
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        {features.atendimentos && (
+          <KpiPanel
+            label="Atendimentos"
+            icon={UserCheck}
+            tone="primary"
+            href="/atendimentos"
+            count={stats?.attendancesCount}
+            countLoading={statsLoading}
+            items={attendances.data}
+            itemsLoading={attendances.isLoading}
+            emptyLabel="Nenhum atendimento encontrado."
+            renderItem={(a) => <AttendanceCard key={a.id} attendance={a} onOpenDoc={setOpenDoc} />}
+          />
+        )}
+        {features.agendamentos && (
+          <KpiPanel
+            label="Agendamentos"
+            icon={Calendar}
+            tone="secondary"
+            href="/agendamentos"
+            count={stats?.appointmentsCount}
+            countLoading={statsLoading}
+            items={appointments.data ? sortAppointmentsForPreview(appointments.data) : null}
+            itemsLoading={appointments.isLoading}
+            emptyLabel="Nenhum agendamento encontrado."
+            renderItem={(a) => <AppointmentCard key={a.id} appointment={a} onOpenDoc={setOpenDoc} />}
+          />
+        )}
+        <KpiPanel
+          label="Alertas"
+          icon={Bell}
+          tone="warning"
+          href="/alertas"
+          count={stats?.alertsCount}
+          countLoading={statsLoading}
+          items={alerts.data}
+          itemsLoading={alerts.isLoading}
+          emptyLabel="Nenhum alerta no momento."
+          renderItem={(a) => <AlertCard key={a.id} alert={a} />}
+        />
+        <KpiPanel
+          label="Documentos"
+          icon={FileText}
+          tone="success"
+          href="/documentos"
+          count={stats?.documentsCount}
+          countLoading={statsLoading}
+          items={documents.data}
+          itemsLoading={documents.isLoading}
+          emptyLabel="Nenhum documento encontrado."
+          renderItem={(d) => <DocumentCard key={d.id} doc={d} onOpen={setOpenDoc} />}
+        />
+      </div>
 
-      <section className="px-6 mb-8">
-        <div className="grid grid-cols-2 gap-4">
-          {quickAccess.map((item) => (
-            <Link key={item.key} href={item.href} className="rounded-2xl bg-surface shadow-sm p-4 flex flex-col gap-2">
-              <div className="flex items-start justify-between">
-                <div className={`h-9 w-9 rounded-full flex items-center justify-center ${TONE_BG[item.tone]}`}>
-                  <item.icon className={`h-4 w-4 ${TONE_TEXT[item.tone]}`} />
-                </div>
-                {isLoading ? (
-                  <Skeleton className="h-9 w-12" />
-                ) : (
-                  <div className={`text-3xl font-black leading-none ${TONE_TEXT[item.tone]}`}>
-                    {stats?.[item.key] ?? 0}
-                  </div>
-                )}
-              </div>
-              <div className="text-xs text-text-secondary font-medium">{item.label}</div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="px-6 mb-8">
-        <div className="grid grid-cols-4 gap-4">
-          {services.map((service, index) => {
-            const tone = toneAt(index);
-            return (
-              <Link key={service.name} href={service.href} className="flex flex-col items-center gap-2">
-                <div className={`h-12 w-12 rounded-2xl flex items-center justify-center ${TONE_BG[tone]}`}>
-                  <service.icon className={`h-5 w-5 ${TONE_TEXT[tone]}`} />
-                </div>
-                <span className="text-xs text-center text-text-secondary leading-tight">{service.name}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      <footer className="px-6 pb-4">
-        <div className="grid grid-cols-2 gap-4">
-          <Link
-            href="/contato"
-            className="flex items-center justify-center gap-2 rounded-full border border-black/10 py-3.5 text-sm font-semibold"
-          >
-            <Phone className="h-4 w-4" /> Contato
-          </Link>
-          <Link
-            href="/social"
-            className="flex items-center justify-center gap-2 rounded-full border border-black/10 py-3.5 text-sm font-semibold"
-          >
-            <Share2 className="h-4 w-4" /> Redes Sociais
-          </Link>
-        </div>
-      </footer>
+      {openDoc && <DocumentViewer doc={openDoc} onClose={() => setOpenDoc(null)} />}
     </div>
   );
 }

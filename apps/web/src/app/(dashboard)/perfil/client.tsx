@@ -68,7 +68,7 @@ export function ProfilePageClient({ legal }: { legal: LegalSettings | null }) {
   return (
     <div>
       <PageHeader title="Meu Perfil" />
-      <div className="px-6 space-y-4">
+      <div className="max-w-3xl space-y-4">
         <Card className="p-4">
           {isLoading ? (
             <div className="flex items-center gap-3">

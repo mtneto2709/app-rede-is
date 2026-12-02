@@ -1,20 +1,24 @@
-"use client";
+import type { ReactNode } from "react";
+import { getCurrentTenantTheme } from "@/lib/theme";
+import { DashboardShell } from "@/components/dashboard-shell";
 
-import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth-context";
-
-export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { accessToken, isLoading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isLoading && !accessToken) router.replace("/login");
-  }, [isLoading, accessToken, router]);
-
-  if (isLoading || !accessToken) {
-    return <main className="min-h-screen flex items-center justify-center text-text-secondary">Carregando...</main>;
-  }
-
-  return <div className="max-w-md mx-auto min-h-screen bg-app pb-6">{children}</div>;
+/**
+ * Moldura de todas as páginas logadas: lê o tema do cliente no servidor e
+ * monta barra de topo, banner e menu (DashboardShell), com a página atual
+ * abaixo do menu.
+ */
+export default async function DashboardLayout({ children }: { children: ReactNode }) {
+  const theme = await getCurrentTenantTheme();
+  return (
+    <DashboardShell
+      appName={theme.branding.appName}
+      displayName={theme.displayName}
+      logoUrl={theme.branding.logoLightUrl}
+      banners={theme.banners}
+      bannerIntervalSeconds={theme.bannerIntervalSeconds}
+      features={theme.features}
+    >
+      {children}
+    </DashboardShell>
+  );
 }

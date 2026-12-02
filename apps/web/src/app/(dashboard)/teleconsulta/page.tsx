@@ -9,7 +9,7 @@ export default async function TeleconsultaPage() {
   return (
     <div>
       <PageHeader title="Teleconsulta" />
-      <div className="px-6">
+      <div className="max-w-2xl">
         <Card className="p-6 text-center space-y-3">
           <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
             <Video className="h-6 w-6 text-primary" />

@@ -4,26 +4,9 @@ import { useState } from "react";
 import type { Appointment, Document } from "@rede-is/shared-types";
 import { useMeQuery } from "@/lib/use-me-query";
 import { PageHeader } from "@/components/page-header";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DocumentViewer } from "@/components/document-viewer";
-import { CareCardHeader, DocumentButtons, ProfessionalsList } from "@/components/care-card-parts";
-import { TONE_BG, TONE_BORDER, TONE_TEXT, type Tone } from "@/lib/tone";
-
-const STATUS_LABEL: Record<Appointment["status"], string> = {
-  scheduled: "Agendado",
-  completed: "Compareceu",
-  cancelled: "Cancelado",
-  missed: "Faltou",
-};
-
-/** Borda e selo da situação: verde = compareceu, vermelho = faltou. */
-const STATUS_TONE: Record<Appointment["status"], Tone> = {
-  scheduled: "primary",
-  completed: "success",
-  cancelled: "warning",
-  missed: "danger",
-};
+import { AppointmentCard } from "@/components/cards";
 
 type Tab = "futuros" | "passados";
 
@@ -40,8 +23,8 @@ export function AppointmentsPageClient() {
   return (
     <div>
       <PageHeader title="Agendamentos" />
-      <div className="px-6">
-        <div className="flex rounded-full bg-black/5 p-1 mb-4">
+      <div>
+        <div className="flex max-w-md rounded-full bg-black/5 p-1 mb-6">
           <button
             type="button"
             onClick={() => setTab("futuros")}
@@ -62,7 +45,7 @@ export function AppointmentsPageClient() {
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
           {isLoading && [...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
           {error && <p className="text-sm text-danger">{error}</p>}
           {!isLoading && items.length === 0 && (
@@ -70,35 +53,9 @@ export function AppointmentsPageClient() {
               {tab === "futuros" ? "Nenhum agendamento futuro no momento." : "Nenhum agendamento passado encontrado."}
             </p>
           )}
-          {items.map((appointment) => {
-            const tone = STATUS_TONE[appointment.status];
-            return (
-              <Card key={appointment.id} className={`p-4 space-y-3 border-l-4 ${TONE_BORDER[tone]}`}>
-                <CareCardHeader
-                  tone={tone}
-                  unitKind={appointment.healthUnitKind}
-                  unitName={appointment.healthUnitName}
-                  typeLabel={appointment.typeLabel}
-                  date={appointment.scheduledAt}
-                  sources={appointment.sources?.length ? appointment.sources : [appointment.sourceSystem]}
-                  extra={
-                    <span className={`inline-block mt-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE_BG[tone]} ${TONE_TEXT[tone]}`}>
-                      {STATUS_LABEL[appointment.status]}
-                    </span>
-                  }
-                />
-                <ProfessionalsList
-                  professionals={
-                    appointment.professionals?.length
-                      ? appointment.professionals
-                      : [{ startedAt: appointment.scheduledAt, name: appointment.professionalName, cbo: appointment.specialty }]
-                  }
-                  tone={tone}
-                />
-                <DocumentButtons documents={appointment.documents ?? []} onOpen={setOpenDoc} />
-              </Card>
-            );
-          })}
+          {items.map((appointment) => (
+            <AppointmentCard key={appointment.id} appointment={appointment} onOpenDoc={setOpenDoc} />
+          ))}
         </div>
       </div>
       {openDoc && <DocumentViewer doc={openDoc} onClose={() => setOpenDoc(null)} />}

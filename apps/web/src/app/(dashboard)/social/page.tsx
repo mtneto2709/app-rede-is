@@ -30,7 +30,7 @@ export default async function SocialPage() {
   return (
     <div>
       <PageHeader title="Redes Sociais" />
-      <div className="px-6 space-y-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
         {theme.socialLinks.length === 0 && (
           <p className="text-sm text-text-secondary">Nenhuma rede social cadastrada.</p>
         )}

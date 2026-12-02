@@ -135,7 +135,7 @@ export function HealthSummaryPageClient() {
   return (
     <div>
       <PageHeader title="Minha Saúde" />
-      <div className="px-6 space-y-6">
+      <div className="grid gap-6 lg:grid-cols-2 items-start [&>p]:col-span-full">
         {isLoading && [...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
         {error && <p className="text-sm text-danger">{error}</p>}
         {!isLoading && data && !data.available && (
@@ -156,7 +156,7 @@ export function HealthSummaryPageClient() {
                     <span className="text-[11px] text-text-secondary">{formatDate(data.measurements.measuredAt)}</span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
                   <MeasurementStat icon={Weight} label="Peso" value={data.measurements.weightKg != null ? `${data.measurements.weightKg} kg` : null} />
                   <MeasurementStat icon={Ruler} label="Altura" value={data.measurements.heightCm != null ? `${data.measurements.heightCm} cm` : null} />
                   <MeasurementStat

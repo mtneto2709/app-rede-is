@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Eye, Printer, Share2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import type { Document } from "@rede-is/shared-types";
 import { useMeQuery } from "@/lib/use-me-query";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TONE_BG, TONE_TEXT, type Tone } from "@/lib/tone";
-import { printDocument, shareDocument } from "@/lib/document-text";
-import { DocumentViewer, TYPE_ICON, TYPE_LABEL, TYPE_TONE } from "@/components/document-viewer";
+import { type Tone } from "@/lib/tone";
+import { DocumentViewer, TYPE_LABEL, TYPE_TONE } from "@/components/document-viewer";
+import { DocumentCard } from "@/components/cards";
 
 const ALL_TYPES = Object.keys(TYPE_LABEL) as Document["type"][];
 
@@ -48,7 +48,7 @@ export default function DocumentsPage() {
   return (
     <div>
       <PageHeader title="Documentos" />
-      <div className="px-6 space-y-3">
+      <div className="space-y-4">
         <Card className="p-4 border-l-4 border-l-warning flex gap-3">
           <AlertCircle className="h-5 w-5 text-warning shrink-0 mt-0.5" />
           <div className="space-y-1">
@@ -82,66 +82,21 @@ export default function DocumentsPage() {
           </div>
         )}
 
-        {isLoading && [...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
+        {isLoading && (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
+            {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
+          </div>
+        )}
         {error && <p className="text-sm text-danger">{error}</p>}
         {!isLoading && data?.length === 0 && <p className="text-sm text-text-secondary">Nenhum documento encontrado.</p>}
         {!isLoading && data && data.length > 0 && visibleDocs.length === 0 && (
           <p className="text-sm text-text-secondary">Nenhum documento para os filtros selecionados.</p>
         )}
-        {visibleDocs.map((doc) => {
-          const tone = TYPE_TONE[doc.type];
-          const Icon = TYPE_ICON[doc.type];
-          return (
-            <Card key={doc.id} className="p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${TONE_BG[tone]}`}>
-                  <Icon className={`h-4 w-4 ${TONE_TEXT[tone]}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm">{doc.title}</p>
-                  <p className="text-xs text-text-secondary">
-                    {TYPE_LABEL[doc.type]} · {new Date(doc.issuedAt).toLocaleDateString("pt-BR")}
-                  </p>
-                  {doc.professionalName && (
-                    <p className="text-xs text-text-secondary mt-0.5">{doc.professionalName}</p>
-                  )}
-                  {doc.content?.healthUnitName && (
-                    <p className="text-xs text-text-secondary">{doc.content.healthUnitName}</p>
-                  )}
-                  {doc.type === "exam" && (
-                    <p className="text-xs text-text-secondary mt-0.5">
-                      {doc.content?.resultProfessionalName
-                        ? `Avaliação: ${doc.content.resultProfessionalName} · ${
-                            doc.content.resultAt ? new Date(doc.content.resultAt).toLocaleDateString("pt-BR") : ""
-                          }`
-                        : "Aguardando avaliação"}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => setSelected(doc)}
-                  className="flex items-center justify-center gap-1 rounded-full border border-primary/30 text-primary text-xs font-semibold py-2"
-                >
-                  <Eye className="h-3.5 w-3.5" /> Abrir
-                </button>
-                <button
-                  onClick={() => printDocument(doc)}
-                  className="flex items-center justify-center gap-1 rounded-full border border-black/10 text-text-secondary text-xs font-semibold py-2"
-                >
-                  <Printer className="h-3.5 w-3.5" /> Imprimir
-                </button>
-                <button
-                  onClick={() => shareDocument(doc)}
-                  className="flex items-center justify-center gap-1 rounded-full border border-black/10 text-text-secondary text-xs font-semibold py-2"
-                >
-                  <Share2 className="h-3.5 w-3.5" /> Compartilhar
-                </button>
-              </div>
-            </Card>
-          );
-        })}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
+          {visibleDocs.map((doc) => (
+            <DocumentCard key={doc.id} doc={doc} onOpen={setSelected} />
+          ))}
+        </div>
       </div>
       {selected && <DocumentViewer doc={selected} onClose={() => setSelected(null)} />}
     </div>

@@ -10,7 +10,7 @@ export default async function ContactPage() {
   return (
     <div>
       <PageHeader title="Entre em Contato" />
-      <div className="px-6 space-y-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
         {phone && (
           <Card className="p-4 flex items-center gap-3">
             <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">

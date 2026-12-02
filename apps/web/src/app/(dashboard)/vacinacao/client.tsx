@@ -117,7 +117,7 @@ export function VaccinationPageClient() {
   return (
     <div>
       <PageHeader title="Caderneta de Vacinação" />
-      <div className="px-6 space-y-6">
+      <div className="space-y-6">
         {isLoading && [...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
         {error && <p className="text-sm text-danger">{error}</p>}
         {!isLoading && data && !data.available && (
@@ -153,7 +153,7 @@ export function VaccinationPageClient() {
         {groupByImmunobiologic(visibleEntries).map(([immunoName, doses]) => (
           <section key={immunoName} className="space-y-2">
             <h2 className="text-sm font-bold">{immunoName}</h2>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-3">
               {doses.map((dose) => (
                 <Card
                   key={dose.id}

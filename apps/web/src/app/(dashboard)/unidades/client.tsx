@@ -27,7 +27,7 @@ export function HealthUnitsPageClient() {
   return (
     <div>
       <PageHeader title="Unidades de Saúde" />
-      <div className="px-6 space-y-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-start [&>p]:col-span-full">
         {isLoading && [...Array(3)].map((_, i) => <Skeleton key={i} className="h-28 w-full" />)}
         {error && <p className="text-sm text-danger">{error}</p>}
         {!isLoading && data?.length === 0 && <p className="text-sm text-text-secondary">Nenhuma unidade encontrada.</p>}
