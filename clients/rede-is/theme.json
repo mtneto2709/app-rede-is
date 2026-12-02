@@ -43,8 +43,8 @@
       "apple"
     ],
     "otpChannels": [
-      "sms",
       "whatsapp",
+      "sms",
       "email"
     ],
     "requireFirstAccessQuestionnaire": true
