@@ -24,6 +24,14 @@ function parseCoordinate(raw: string | null): number | null {
 }
 
 /**
+ * Situação do paciente: o campo `cdg_paciente.ativo` foi descontinuado no
+ * Sistema IS. O controle agora é `fksituacaopaciente`, e paciente ativo é o
+ * código 1 (informado pelo time do IS). Os `ativo` que continuam nas
+ * consultas são de outras tabelas (contato, atendimento, unidade).
+ */
+const PATIENT_ACTIVE_SITUATION = 1;
+
+/**
  * Repositório somente-leitura do Sistema IS.
  *
  * `sotech.cdg_paciente` (nome, CPF, CNS, nascimento, mãe, pai, endereço,
@@ -237,12 +245,12 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
         ? `SELECT DISTINCT p.pkpaciente::text AS pkpaciente, p.paciente
            FROM sotech.cdg_contato c
            INNER JOIN sotech.cdg_paciente p ON p.pkpaciente = c.fkpaciente
-           WHERE c.ativo = true AND p.ativo = true AND c.fkpaciente IS NOT NULL
+           WHERE c.ativo = true AND p.fksituacaopaciente = ${PATIENT_ACTIVE_SITUATION} AND c.fkpaciente IS NOT NULL
              AND lower(c.email) = lower($1)`
         : `SELECT DISTINCT p.pkpaciente::text AS pkpaciente, p.paciente
            FROM sotech.cdg_contato c
            INNER JOIN sotech.cdg_paciente p ON p.pkpaciente = c.fkpaciente
-           WHERE c.ativo = true AND p.ativo = true AND c.fkpaciente IS NOT NULL AND (
+           WHERE c.ativo = true AND p.fksituacaopaciente = ${PATIENT_ACTIVE_SITUATION} AND c.fkpaciente IS NOT NULL AND (
              RIGHT(regexp_replace(coalesce(c.celular1, ''), '\\D', '', 'g'), 11) = RIGHT($1, 11)
              OR RIGHT(regexp_replace(coalesce(c.celular2, ''), '\\D', '', 'g'), 11) = RIGHT($1, 11)
            )`,
@@ -337,7 +345,7 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
     const rows = await this.pool.query<{ pkpaciente: string }>(
       `SELECT pkpaciente::text AS pkpaciente
        FROM sotech.cdg_paciente
-       WHERE ativo = true AND regexp_replace(coalesce(cpf, ''), '\\D', '', 'g') = $1
+       WHERE fksituacaopaciente = ${PATIENT_ACTIVE_SITUATION} AND regexp_replace(coalesce(cpf, ''), '\\D', '', 'g') = $1
        LIMIT 1`,
       [digits],
     );
@@ -353,7 +361,7 @@ export class SistemaIsRepository implements PatientSourceRepository, OnModuleDes
       const rows = await this.pool.query<{ pkpaciente: string }>(
         `SELECT pkpaciente::text AS pkpaciente
          FROM sotech.cdg_paciente
-         WHERE ativo = true AND regexp_replace(coalesce(cns, ''), '\\D', '', 'g') = $1
+         WHERE fksituacaopaciente = ${PATIENT_ACTIVE_SITUATION} AND regexp_replace(coalesce(cns, ''), '\\D', '', 'g') = $1
          LIMIT 1`,
         [digits],
       );
