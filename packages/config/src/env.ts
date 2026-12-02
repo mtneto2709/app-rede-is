@@ -90,6 +90,17 @@ export const envSchema = z
     OTP_TTL_MINUTES: z.coerce.number().int().positive().default(5),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
 
+    // Conta de revisão das lojas (Google Play / App Store): o revisor entra
+    // com um e-mail reservado e um código fixo, já vinculado a um paciente
+    // FICTÍCIO do Sistema IS, sem SMS/WhatsApp e sem o questionário. Só fica
+    // ativa com as quatro variáveis definidas, e o nome do paciente no banco
+    // precisa conter REVIEW_ACCOUNT_PATIENT_NAME (trava contra apontar, por
+    // engano, para um paciente real). Ver ReviewAccountService.
+    REVIEW_ACCOUNT_EMAIL: z.string().email().optional(),
+    REVIEW_ACCOUNT_CODE: z.string().min(6).optional(),
+    REVIEW_ACCOUNT_IS_PATIENT_ID: z.string().optional(),
+    REVIEW_ACCOUNT_PATIENT_NAME: z.string().min(3).optional(),
+
     // Bypasses de desenvolvimento — nunca ativos em produção (guardados
     // também por checagem de NODE_ENV em código, não só aqui). Servem para
     // testar o fluxo de auth sem depender de SMS/WhatsApp real ou de

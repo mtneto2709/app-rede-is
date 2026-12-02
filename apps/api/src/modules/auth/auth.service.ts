@@ -3,6 +3,8 @@ import type { LoginResult } from "@rede-is/shared-types";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuditService } from "../../common/audit/audit.service";
 import { TenantsService } from "../tenants/tenants.service";
+import { ReviewAccountService } from "./review-account.service";
+import { normalizeContact } from "../../common/utils/contact";
 import { OtpService } from "./otp/otp.service";
 import { SocialLoginService } from "./social-login.service";
 import { TokenService } from "./token.service";
@@ -23,17 +25,50 @@ export class AuthService {
     private readonly questionnaire: QuestionnaireService,
     private readonly audit: AuditService,
     private readonly tenants: TenantsService,
+    private readonly reviewAccount: ReviewAccountService,
   ) {}
 
+  /**
+   * Conta do contato informado (já normalizado, ver normalizeContact). Também
+   * encontra contas antigas cujo telefone foi gravado com máscara ou +55;
+   * havendo mais de uma para o mesmo número, vale a ativa e já vinculada a um
+   * cadastro, depois a mais antiga. A conta encontrada passa a guardar o
+   * telefone no formato normalizado (quando isso não colide com outra conta).
+   */
   private async findOrCreateUserByContact(tenantId: string, contact: string, isEmail: boolean) {
-    const existing = await this.prisma.platformUser.findFirst({
-      where: { tenantId, ...(isEmail ? { email: contact } : { phone: contact }) },
-    });
-    if (existing) return existing;
+    if (isEmail) {
+      const existing = await this.prisma.platformUser.findFirst({
+        where: { tenantId, email: { equals: contact, mode: "insensitive" } },
+        orderBy: { createdAt: "asc" },
+      });
+      if (existing) return existing;
+      return this.prisma.platformUser.create({ data: { tenantId, email: contact } });
+    }
 
-    return this.prisma.platformUser.create({
-      data: { tenantId, ...(isEmail ? { email: contact } : { phone: contact }) },
-    });
+    const matches = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT u.id
+      FROM "PlatformUser" u
+      LEFT JOIN "PatientLink" l ON l."userId" = u.id
+      WHERE u."tenantId" = ${tenantId}
+        AND u.phone IS NOT NULL
+        AND regexp_replace(u.phone, '[^0-9]', '', 'g') IN (${contact}, ${`55${contact}`}, ${`0${contact}`})
+      ORDER BY (u.status = 'ACTIVE') DESC, (l.id IS NOT NULL) DESC, u."createdAt" ASC
+      LIMIT 1`;
+
+    if (matches[0]) {
+      const user = await this.prisma.platformUser.findUniqueOrThrow({ where: { id: matches[0].id } });
+      if (user.phone !== contact) {
+        await this.prisma.platformUser
+          .update({ where: { id: user.id }, data: { phone: contact } })
+          .catch(() => {
+            // Outra conta já tem o número no formato normalizado (duplicata
+            // antiga): segue com esta, que é a ativa/vinculada.
+          });
+      }
+      return user;
+    }
+
+    return this.prisma.platformUser.create({ data: { tenantId, phone: contact } });
   }
 
   private async issueLoginResult(
@@ -63,19 +98,29 @@ export class AuthService {
   }
 
   async requestOtp(tenantId: string, dto: RequestOtpDto): Promise<void> {
+    if (this.reviewAccount.isReviewContact(dto.channel, dto.contact)) {
+      return this.reviewAccount.requestCode(tenantId);
+    }
     const isEmail = dto.channel === "email";
-    const user = await this.findOrCreateUserByContact(tenantId, dto.contact, isEmail);
-    await this.otp.requestCode(dto.channel, dto.contact, user.id);
+    const contact = normalizeContact(dto.channel, dto.contact);
+    if (!isEmail && !/^\d{10,11}$/.test(contact)) {
+      throw new BadRequestException("Informe o celular com DDD, por exemplo (85) 99999-9999.");
+    }
+    const user = await this.findOrCreateUserByContact(tenantId, contact, isEmail);
+    await this.otp.requestCode(dto.channel, contact, user.id);
   }
 
   async verifyOtp(tenantId: string, dto: VerifyOtpDto, ip?: string): Promise<LoginResult> {
-    const { userId } = await this.otp.verifyCode(dto.channel, dto.contact, dto.code);
+    if (this.reviewAccount.isReviewContact(dto.channel, dto.contact)) {
+      return this.reviewAccount.login(tenantId, dto.code, ip);
+    }
+    const { userId } = await this.otp.verifyCode(dto.channel, normalizeContact(dto.channel, dto.contact), dto.code);
     if (!userId) {
       // Não deveria acontecer (o código sempre é criado vinculado a um
       // usuário em requestOtp), mas nunca autentica sem userId resolvido.
       throw new UnauthorizedException("Código inválido ou expirado");
     }
-    return this.issueLoginResult(userId, tenantId, dto.contact, dto.channel, ip);
+    return this.issueLoginResult(userId, tenantId, normalizeContact(dto.channel, dto.contact), dto.channel, ip);
   }
 
   async socialLogin(tenantId: string, dto: SocialLoginDto, ip?: string): Promise<LoginResult> {
@@ -94,7 +139,7 @@ export class AuthService {
       throw new UnauthorizedException("Não foi possível obter o e-mail da conta social");
     }
 
-    const user = await this.findOrCreateUserByContact(tenantId, identity.email, true);
+    const user = await this.findOrCreateUserByContact(tenantId, normalizeContact("email", identity.email), true);
     await this.prisma.userIdentity.create({
       data: { userId: user.id, provider: dto.provider.toUpperCase() as never, providerUserId: identity.providerUserId },
     });

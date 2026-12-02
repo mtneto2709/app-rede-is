@@ -2,12 +2,17 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Env } from "@rede-is/config";
 import { ENV } from "../../../common/env/env.module";
 import type { OtpChannelSender } from "./otp-channel.interface";
+import { toInternationalPhone } from "../../../common/utils/contact";
 
 const GRAPH_API_VERSION = "v21.0";
 
-/** Mantém só dígitos com DDI, sem "+" — formato exigido pela Cloud API. */
+/**
+ * Só dígitos com DDI, sem "+" — formato exigido pela Cloud API. O contato
+ * chega como DDD + número (ver normalizeContact); sem o 55 a Meta não
+ * entrega a mensagem a um número brasileiro.
+ */
 function normalizePhoneNumber(contact: string): string {
-  return contact.replace(/\D/g, "");
+  return toInternationalPhone(contact);
 }
 
 /**

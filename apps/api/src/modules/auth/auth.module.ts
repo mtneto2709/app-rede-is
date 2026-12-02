@@ -14,11 +14,13 @@ import { QuestionnaireService } from "./first-access/questionnaire.service";
 import { SistemaIsModule } from "../integrations/sistema-is/sistema-is.module";
 import { EsusPecModule } from "../integrations/esus-pec/esus-pec.module";
 import { TenantsModule } from "../tenants/tenants.module";
+import { ReviewAccountService } from "./review-account.service";
 
 @Module({
   imports: [PassportModule, JwtModule.register({}), SistemaIsModule, EsusPecModule, TenantsModule],
   controllers: [AuthController],
   providers: [
+    ReviewAccountService,
     AuthService,
     TokenService,
     SocialLoginService,
