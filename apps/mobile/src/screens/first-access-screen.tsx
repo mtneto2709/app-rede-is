@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { QuestionnaireQuestion, IdentityCandidate } from "@rede-is/shared-types";
@@ -26,20 +26,47 @@ export function FirstAccessScreen({ route }: Props) {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const needsTerms = !!theme.legal;
 
-  useEffect(() => {
-    authApi
-      .getQuestionnaire(theme.slug, firstAccessToken)
-      .then((data) => {
+  /**
+   * Carrega um questionário novo. Cada questionário só pode ser respondido
+   * uma vez, então depois de um erro carregamos outro na hora (mantendo a
+   * mensagem do erro, que diz se pode tentar já ou quanto esperar). Se o
+   * servidor estiver em espera (travas progressivas), a mensagem de espera
+   * aparece com o botão "Tentar novamente".
+   */
+  const loadQuestionnaire = useCallback(
+    async (keepMessage?: string) => {
+      setAnswers({});
+      try {
+        const data = await authApi.getQuestionnaire(theme.slug, firstAccessToken);
         if (data.status === "candidates") {
+          setAttemptId(null);
           setStep({ kind: "candidates", candidates: data.candidates });
         } else {
           setAttemptId(data.attemptId);
           setQuestions(data.questions);
           setStep({ kind: "questions" });
         }
-      })
-      .catch((err) => setError(err.message));
-  }, [theme.slug, firstAccessToken]);
+        setError(keepMessage ?? null);
+      } catch (err) {
+        setAttemptId(null);
+        setQuestions([]);
+        setStep({ kind: "questions" });
+        setError(err instanceof Error ? err.message : "Erro inesperado");
+      }
+    },
+    [theme.slug, firstAccessToken],
+  );
+
+  useEffect(() => {
+    void loadQuestionnaire();
+  }, [loadQuestionnaire]);
+
+  async function handleRetry() {
+    setIsSubmitting(true);
+    setError(null);
+    await loadQuestionnaire();
+    setIsSubmitting(false);
+  }
 
   async function handleSelectCandidate(candidate: IdentityCandidate) {
     setError(null);
@@ -78,7 +105,9 @@ export function FirstAccessScreen({ route }: Props) {
         throw new Error("Não foi possível validar sua identidade.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      // Este questionário já foi corrigido e não aceita novo envio: traz
+      // perguntas novas (ou a mensagem de espera) mantendo o aviso do erro.
+      await loadQuestionnaire(err instanceof Error ? err.message : "Erro inesperado");
     } finally {
       setIsSubmitting(false);
     }
@@ -111,6 +140,22 @@ export function FirstAccessScreen({ route }: Props) {
           </Pressable>
         ))}
         {error && <Text style={styles.error}>{error}</Text>}
+      </ScrollView>
+    );
+  }
+
+  if (!attemptId) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={{ padding: 24, gap: 16 }}>
+        <Text style={styles.title}>Confirme sua identidade</Text>
+        {error && <Text style={styles.error}>{error}</Text>}
+        <Pressable style={styles.button} onPress={handleRetry} disabled={isSubmitting}>
+          {isSubmitting ? (
+            <ActivityIndicator color={theme.colors.primaryForeground} />
+          ) : (
+            <Text style={styles.buttonText}>Tentar novamente</Text>
+          )}
+        </Pressable>
       </ScrollView>
     );
   }

@@ -8,7 +8,7 @@ import { normalizeContact } from "../../common/utils/contact";
 import { OtpService } from "./otp/otp.service";
 import { SocialLoginService } from "./social-login.service";
 import { TokenService } from "./token.service";
-import { QuestionnaireService, type StartQuestionnaireResult } from "./first-access/questionnaire.service";
+import { QuestionnaireService, formatWait, type StartQuestionnaireResult } from "./first-access/questionnaire.service";
 import type { RequestOtpDto } from "./dto/request-otp.dto";
 import type { VerifyOtpDto } from "./dto/verify-otp.dto";
 import type { SocialLoginDto } from "./dto/social-login.dto";
@@ -191,7 +191,18 @@ export class AuthService {
 
     if (!passed) {
       await this.audit.record({ tenantId: payload.tenantId, userId: payload.sub, action: "auth.first_access.failed", ipAddress: ip });
-      throw new UnauthorizedException("Não foi possível validar sua identidade. Procure o suporte do seu município.");
+      // O app e o portal carregam perguntas novas logo depois deste erro
+      // (cada questionário só pode ser respondido uma vez); a mensagem diz
+      // se ainda dá para tentar agora ou quanto tempo esperar.
+      const now = new Date();
+      const lock = await this.questionnaire.getLockState(payload.sub, now);
+      const base = "Algumas respostas não conferem com o seu cadastro.";
+      const message = lock.lockedUntil
+        ? `${base} Por segurança, aguarde ${formatWait(lock.lockedUntil.getTime() - now.getTime())} para tentar de novo.`
+        : lock.failuresBeforeLock === 1
+          ? `${base} Responda as novas perguntas com atenção: se errar de novo, será preciso aguardar alguns minutos.`
+          : `${base} Responda as novas perguntas abaixo.`;
+      throw new UnauthorizedException({ statusCode: 401, message, retryAt: lock.lockedUntil?.toISOString() ?? null });
     }
 
     await this.audit.record({ tenantId: payload.tenantId, userId: payload.sub, action: "auth.first_access.passed", ipAddress: ip });

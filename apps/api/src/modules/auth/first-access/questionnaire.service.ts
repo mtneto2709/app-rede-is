@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import type { Env } from "@rede-is/config";
 import type { AuthChannel } from "@rede-is/shared-types";
 import { ENV } from "../../../common/env/env.module";
@@ -12,7 +12,45 @@ import { maskCpf, maskName } from "../../../common/utils/masking";
 const QUESTIONS_PER_ATTEMPT = 5;
 const MIN_QUESTIONS_TO_START = 3; // se a base não tiver dados suficientes, não dá pra montar um questionário confiável
 const MIN_CORRECT_TO_PASS_RATIO = 0.8; // 4 de 5, ou todas se tiver menos de 5 disponíveis
-const MAX_ATTEMPTS_PER_USER = 3;
+/**
+ * Travas temporárias e progressivas em vez de bloqueio definitivo: o público
+ * (muitos idosos, baixa escolaridade) erra com frequência e não pode depender
+ * do suporte para voltar. Os primeiros erros seguidos são livres; a partir
+ * do FREE_FAILURES + 1º erro, cada novo erro impõe uma espera maior (10 min,
+ * 30 min, 2 h e daí em diante 6 h). Só contam os erros seguidos desde o
+ * último acerto e dentro da janela de FAILURE_WINDOW_MS — depois de um dia
+ * sem tentar, a contagem recomeça do zero.
+ */
+const FREE_FAILURES = 2;
+const LOCK_STEPS_MS = [10 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000];
+const FAILURE_WINDOW_MS = 24 * 3_600_000;
+
+export interface QuestionnaireLockState {
+  /** Erros seguidos que contam para a trava. */
+  failures: number;
+  /** Até quando novas tentativas estão bloqueadas (null = liberado). */
+  lockedUntil: Date | null;
+  /** Quantos erros ainda podem acontecer antes da próxima trava. */
+  failuresBeforeLock: number;
+}
+
+/** "10 minutos", "1 hora", "2 horas e 15 minutos". */
+export function formatWait(ms: number): string {
+  const totalMinutes = Math.max(1, Math.ceil(ms / 60_000));
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  if (totalMinutes < 60) return plural(totalMinutes, "minuto", "minutos");
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0
+    ? plural(hours, "hora", "horas")
+    : `${plural(hours, "hora", "horas")} e ${plural(minutes, "minuto", "minutos")}`;
+}
+
+/** Espera imposta depois do N-ésimo erro seguido (0 = sem espera). */
+export function lockDurationAfter(failures: number): number {
+  if (failures <= FREE_FAILURES) return 0;
+  return LOCK_STEPS_MS[Math.min(failures - FREE_FAILURES - 1, LOCK_STEPS_MS.length - 1)]!;
+}
 
 type SourceSystem = "sistema-is" | "esus-pec";
 
@@ -308,22 +346,51 @@ export class QuestionnaireService {
   }
 
   /**
-   * Conta só tentativas REALMENTE respondidas (resolvedAt setado em
-   * submit()) — cada chamada a createAttempt() cria uma linha só de montar
-   * o questionário, então contar todas as linhas aqui bloqueava o usuário
-   * depois de só recarregar a tela 3 vezes, sem nunca ter respondido uma
-   * pergunta sequer. Chamado tanto de start() (saída antecipada, evita
-   * consultar Sistema IS/e-SUS à toa se o usuário já está bloqueado) quanto
-   * de dentro de createAttempt() (ponto único onde a tentativa é de fato
-   * criada — cobre também selectCandidate(), que antes não checava nada).
+   * Estado da trava do usuário: erros seguidos (tentativas respondidas e
+   * reprovadas desde o último acerto, dentro da janela) e até quando está
+   * bloqueado. Tentativas só montadas e nunca respondidas não contam —
+   * recarregar a tela não pode gastar tentativa.
+   */
+  async getLockState(userId: string, now = new Date()): Promise<QuestionnaireLockState> {
+    const lastPass = await this.prisma.questionnaireAttempt.findFirst({
+      where: { userId, passed: true },
+      orderBy: { resolvedAt: "desc" },
+      select: { resolvedAt: true },
+    });
+    const windowStart = new Date(now.getTime() - FAILURE_WINDOW_MS);
+    const since = lastPass?.resolvedAt && lastPass.resolvedAt > windowStart ? lastPass.resolvedAt : windowStart;
+    const failed = await this.prisma.questionnaireAttempt.findMany({
+      where: { userId, passed: false, resolvedAt: { gt: since } },
+      orderBy: { resolvedAt: "desc" },
+      select: { resolvedAt: true },
+    });
+    const failures = failed.length;
+    const lockMs = lockDurationAfter(failures);
+    const lockEnd = lockMs > 0 && failed[0]?.resolvedAt ? new Date(failed[0].resolvedAt.getTime() + lockMs) : null;
+    return {
+      failures,
+      lockedUntil: lockEnd && lockEnd > now ? lockEnd : null,
+      failuresBeforeLock: Math.max(0, FREE_FAILURES + 1 - failures),
+    };
+  }
+
+  /**
+   * Chamado tanto de start() (saída antecipada, evita consultar Sistema
+   * IS/e-SUS à toa se o usuário está em espera) quanto de dentro de
+   * createAttempt() (ponto único onde a tentativa é de fato criada — cobre
+   * também selectCandidate()).
    */
   private async assertAttemptsAvailable(userId: string): Promise<void> {
-    const attemptsCount = await this.prisma.questionnaireAttempt.count({
-      where: { userId, resolvedAt: { not: null } },
-    });
-    if (attemptsCount >= MAX_ATTEMPTS_PER_USER) {
-      throw new UnauthorizedException(
-        "Número máximo de tentativas de validação excedido. Procure o suporte do seu município.",
+    const now = new Date();
+    const { lockedUntil } = await this.getLockState(userId, now);
+    if (lockedUntil) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          message: `Por segurança, aguarde ${formatWait(lockedUntil.getTime() - now.getTime())} para tentar de novo.`,
+          retryAt: lockedUntil.toISOString(),
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
   }
@@ -419,7 +486,7 @@ export class QuestionnaireService {
       throw new UnauthorizedException("Tentativa de validação inválida");
     }
     if (attempt.resolvedAt) {
-      throw new BadRequestException("Esta tentativa já foi resolvida");
+      throw new BadRequestException("Estas perguntas já foram respondidas. Responda as novas perguntas.");
     }
 
     const answerKey = attempt.answerKey as Record<string, string>;

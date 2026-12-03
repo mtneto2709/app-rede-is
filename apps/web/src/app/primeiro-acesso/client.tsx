@@ -35,34 +35,53 @@ export function FirstAccessClient({ legal }: { legal: LegalSettings | null }) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function loadStart() {
+  /**
+   * Carrega um questionário novo. Cada questionário só pode ser respondido
+   * uma vez, então depois de um erro carregamos outro na hora (mantendo a
+   * mensagem do erro, que diz se pode tentar já ou quanto esperar). Se o
+   * servidor estiver em espera (travas progressivas), a mensagem aparece com
+   * o botão "Tentar novamente".
+   */
+  async function loadStart(keepMessage?: string) {
     const token = sessionStorage.getItem(FIRST_ACCESS_TOKEN_KEY);
     if (!token) {
       router.replace("/login");
       return;
     }
 
-    fetch("/api/bff/first-access/questionnaire", { headers: { "x-first-access-token": token } })
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.message ?? "Não foi possível carregar o questionário.");
-        }
-        return data;
-      })
-      .then((data) => {
-        if (data.status === "candidates") {
-          setStep({ kind: "candidates", candidates: data.candidates });
-        } else {
-          setAttemptId(data.attemptId);
-          setQuestions(data.questions);
-          setStep({ kind: "questions" });
-        }
-      })
-      .catch((err) => setError(err.message));
+    setAnswers({});
+    try {
+      const res = await fetch("/api/bff/first-access/questionnaire", { headers: { "x-first-access-token": token } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message ?? "Não foi possível carregar o questionário.");
+      if (data.status === "candidates") {
+        setAttemptId(null);
+        setStep({ kind: "candidates", candidates: data.candidates });
+      } else {
+        setAttemptId(data.attemptId);
+        setQuestions(data.questions);
+        setStep({ kind: "questions" });
+      }
+      setError(keepMessage ?? null);
+    } catch (err) {
+      setAttemptId(null);
+      setQuestions([]);
+      setStep({ kind: "questions" });
+      setError(err instanceof Error ? err.message : "Erro inesperado");
+    }
   }
 
-  useEffect(loadStart, [router]);
+  async function handleRetry() {
+    setIsSubmitting(true);
+    setError(null);
+    await loadStart();
+    setIsSubmitting(false);
+  }
+
+  useEffect(() => {
+    void loadStart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleSelectCandidate(candidate: Candidate) {
     const token = sessionStorage.getItem(FIRST_ACCESS_TOKEN_KEY);
@@ -114,7 +133,9 @@ export function FirstAccessClient({ legal }: { legal: LegalSettings | null }) {
       setAccessToken(data.accessToken);
       router.push("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro inesperado");
+      // Este questionário já foi corrigido e não aceita novo envio: traz
+      // perguntas novas (ou a mensagem de espera) mantendo o aviso do erro.
+      await loadStart(err instanceof Error ? err.message : "Erro inesperado");
     } finally {
       setIsSubmitting(false);
     }
@@ -151,6 +172,18 @@ export function FirstAccessClient({ legal }: { legal: LegalSettings | null }) {
     );
   }
 
+  if (!attemptId) {
+    return (
+      <main className="max-w-md mx-auto px-6 py-10 space-y-6">
+        <h1 className="text-lg font-semibold">Confirme sua identidade</h1>
+        {error && <p className="text-sm text-danger">{error}</p>}
+        <Button type="button" onClick={handleRetry} disabled={isSubmitting} className="w-full">
+          {isSubmitting ? "Carregando..." : "Tentar novamente"}
+        </Button>
+      </main>
+    );
+  }
+
   return (
     <main className="max-w-md mx-auto px-6 py-10 space-y-6">
       <div>
@@ -160,7 +193,7 @@ export function FirstAccessClient({ legal }: { legal: LegalSettings | null }) {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form key={attemptId} onSubmit={handleSubmit} className="space-y-4">
         {questions.map((q) => (
           <Card key={q.id} className="p-4 space-y-3">
             <p className="text-sm font-medium">{q.prompt}</p>
@@ -171,6 +204,7 @@ export function FirstAccessClient({ legal }: { legal: LegalSettings | null }) {
                     type="radio"
                     name={q.id}
                     value={option.id}
+                    checked={answers[q.id] === option.id}
                     required
                     onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: option.id }))}
                   />
